@@ -1,0 +1,55 @@
+# AGENTS.md
+
+Read this file first. It is the vendor-neutral AI entry point (read natively by Claude Code,
+Codex, Cursor, and Antigravity; `GEMINI.md` imports this file for Gemini CLI).
+
+**If `BOOTSTRAP.md` still exists in the repo root**, this project has not been initialized yet —
+read [`BOOTSTRAP.md`](BOOTSTRAP.md) and guide the user through setup first.
+
+Otherwise, **Step 0 before starting, resuming, or merging work**:
+1. Read [`STATE.md`](STATE.md) — the auto-maintained Live Studio Whiteboard showing open PR
+   file locks (DO NOT overlap them), claimed issues, and the release queue.
+2. Run `pnpm agent:status` to inspect live GitHub PRs, claimed issues, and live production
+   health vs. `origin/production`.
+
+## Operating Model ("AI-Owned, Founder Governed")
+
+Load these references on demand (do not duplicate their rules here):
+- [`docs/AGENT_PLAYBOOK.md`](docs/AGENT_PLAYBOOK.md) — 5 authority roles, 3 risk tiers,
+  parallel worktree isolation, bounded RSI ratchet, and the `main` → `production` release contract.
+- [`docs/PRODUCT_TASTE.md`](docs/PRODUCT_TASTE.md) — Permanent product taste, aesthetic bar,
+  and anti-patterns.
+- [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md) — Append-only institutional memory of verified
+  platform gotchas and experiments.
+- [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) — Verified hosting, DB, and CI integrations.
+
+## Architecture Decisions (`docs/adr/`)
+
+Agents are proactively responsible for knowing when an ADR is required *before* implementing.
+Draft a new ADR in `docs/adr/` first whenever a change introduces or alters:
+- database tables, auth/RLS models, or privacy/write boundaries;
+- core cross-package architecture or external protocols;
+- release/deployment invariants.
+
+Never edit an accepted ADR in place — draft a superseding ADR instead.
+
+## Commands
+
+Node 22+ and pnpm 10 (`corepack enable`). Do not use `npm`.
+
+```bash
+pnpm install
+pnpm agent:status
+pnpm lint
+pnpm typecheck
+pnpm verify:arch
+pnpm test
+pnpm build
+```
+
+## Non-Negotiables
+
+- Never commit secrets, API keys, or `.env` files.
+- Never push directly to `production` — always promote via **Actions → Release to Production**
+  (`.github/workflows/release.yml`).
+- Never add `CLAUDE.md` or duplicate rule files; edit `AGENTS.md` as the single source of truth.

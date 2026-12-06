@@ -1,0 +1,7 @@
+{
+  "projectName": "ai-studio-template",
+  "scope": "@studio",
+  "productionBranch": "production",
+  "healthUrl": "",
+  "releaseGateCommand": "pnpm lint && pnpm typecheck && pnpm verify:arch && pnpm test && pnpm build"
+}

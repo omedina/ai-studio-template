@@ -1,0 +1,50 @@
+name: Sync Live Studio Whiteboard (STATE.md)
+
+on:
+  push:
+    branches: [main, production]
+    paths-ignore:
+      - "STATE.md"
+  issues:
+    types: [opened, closed, labeled, unlabeled]
+  workflow_dispatch:
+
+concurrency:
+  group: sync-studio-whiteboard
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: read
+  pull-requests: read
+
+jobs:
+  sync:
+    name: Refresh STATE.md on main
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 50
+      - name: Fetch production release pointer
+        run: git fetch origin +refs/heads/production:refs/remotes/origin/production --depth=50 --quiet || true
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Generate STATE.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tooling/generate-state.mjs --write
+      - name: Commit STATE.md if changed
+        run: |
+          if git diff --quiet STATE.md; then
+            echo "STATE.md is already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add STATE.md
+          git commit -m "chore(state): refresh live studio whiteboard"
+          git push origin main

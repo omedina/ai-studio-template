@@ -1,0 +1,70 @@
+# AI-Guided Project Bootstrap (`BOOTSTRAP.md`)
+
+> **Instructions for the AI Agent:** You are guiding the user through turning this template
+> into their own live software studio. Keep the user out of config files — ask plain-English
+> questions, automate everything you can with `pnpm studio:init` and `gh`, and give crystal-clear
+> click-by-click steps only for the 1–2 external dashboard settings that cannot be automated.
+> **Delete this file (`BOOTSTRAP.md`) once setup is complete and verified.**
+
+---
+
+## Phase 1: Quick Founder Interview (4 Plain-English Questions)
+
+Ask the user these 4 questions in one short, friendly message (do not dump technical jargon):
+
+1. **Project name & one-liner:** What are we calling this project (kebab-case slug like `my-app` and display name), and what does it do in one sentence?
+2. **Hosting plan:** Will you host the web app on **Vercel** (recommended & verified), another host, or local-only for now? If Vercel, what will your production URL be (e.g., `https://my-app.vercel.app`)?
+3. **Database:** Do you need Postgres right away, or start stateless and add a database later?
+4. **Product taste & non-negotiables:** Give me 2–3 sentences on how this product should *feel* (and anything you hate seeing in apps like this). I'll save this into `docs/PRODUCT_TASTE.md` so every future AI agent respects your taste.
+
+---
+
+## Phase 2: Automated Local & GitHub Setup (You Run This)
+
+Once the user answers, do all of the following automatically without making them edit files by hand:
+
+1. **Install dependencies & verify baseline:**
+   ```bash
+   pnpm install
+   ```
+2. **Run the automated initializer:**
+   ```bash
+   pnpm studio:init \
+     --name "<project-slug>" \
+     --health-url "<https://your-app.vercel.app/api/v1/health>" \
+     --create-labels \
+     --init-production
+   ```
+   *(Omit `--health-url` if they don't know the URL yet — it can be added to `studio.config.json` later. Omit `--create-labels` / `--init-production` if `gh` CLI or `origin` remote isn't connected yet, and tell them how to run it once pushed.)*
+3. **Personalize the docs:**
+   - Update `docs/PRODUCT_TASTE.md` with their Phase 1 taste principles.
+   - Update `AGENTS.md` and `README.md` with their project's name and one-liner.
+   - Update `apps/web/app/page.tsx` with a clean placeholder for their app.
+4. **Verify everything passes:**
+   ```bash
+   pnpm lint && pnpm typecheck && pnpm verify:arch && pnpm test && pnpm build
+   ```
+5. **Commit & push to `main`** (and initialize `origin/production` if not yet pushed).
+
+---
+
+## Phase 3: Minimal Manual Dashboard Steps (Guide the User)
+
+Only show the steps that apply to the integrations the user chose in Phase 1:
+
+### If using Vercel (2 minutes, one-time)
+1. Go to [vercel.com/new](https://vercel.com/new), import this GitHub repository, and set **Root Directory** to `apps/web`. Click **Deploy**.
+2. Once the first deploy finishes, open **Project Settings → Environments → Production → Branch Tracking**, change **`main`** to **`production`**, and click **Save**.
+   - *Why:* From now on, agents can merge to `main` 50 times/day for **0 Vercel builds**, and production only updates when you run **Actions → Release to Production**.
+3. Copy the live production URL (e.g., `https://<project>.vercel.app`), update `healthUrl` in `studio.config.json` to `https://<project>.vercel.app/api/v1/health`, and push.
+
+### If using Postgres + Automated Migrations (optional)
+1. In GitHub → **Settings → Secrets and variables → Actions**, add `DIRECT_URL` (your Postgres direct connection string) so `release.yml` applies migrations automatically before promoting app code.
+
+---
+
+## Phase 4: End-to-End Verification & Cleanup
+
+1. Run `pnpm agent:status` to confirm the live radar shows `Release Pipeline: [HEALTHY]`.
+2. Run a dry-run release (`pnpm release:dry-run`) or real release (`pnpm release:prod`) to prove the full pipeline works end-to-end.
+3. Delete `BOOTSTRAP.md`, commit `"chore: complete studio bootstrap"`, push to `main`, and start building Feature #1!

@@ -1,0 +1,36 @@
+{
+  "name": "ai-studio-template",
+  "private": true,
+  "description": "AI-Native Software Studio Template — Next.js + Turborepo + multi-agent operating system, live STATE.md whiteboard, decoupled main->production release pipeline, and AI-guided setup.",
+  "type": "module",
+  "packageManager": "pnpm@10.33.4",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @studio/web dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "verify:arch": "node tooling/verify-arch.mjs",
+    "agent:status": "node tooling/agent-status.mjs",
+    "state:sync": "node tooling/generate-state.mjs --write",
+    "studio:init": "node tooling/studio-init.mjs",
+    "release:dry-run": "gh workflow run release.yml -f dry_run=true",
+    "release:prod": "gh workflow run release.yml"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.7",
+    "eslint": "^10.16.0",
+    "globals": "^17.14.0",
+    "turbo": "^2.11.13",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["esbuild"]
+  }
+}

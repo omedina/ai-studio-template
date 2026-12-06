@@ -1,0 +1,137 @@
+name: Release to Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Preview unreleased commits without promoting production"
+        type: boolean
+        default: false
+      skip_build_gate:
+        description: "Emergency only: skip lint/typecheck/arch/test/build gate"
+        type: boolean
+        default: false
+
+# Strictly serial — never run two production promotions concurrently.
+concurrency:
+  group: release-production
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  TURBO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  release:
+    name: Verify & Promote main -> production
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main (full history)
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Read studio.config.json & compute release diff
+        id: diff
+        run: |
+          PROD_BRANCH=$(node -e "const c = JSON.parse(require('fs').readFileSync('studio.config.json','utf8')); console.log(c.productionBranch || 'production')")
+          HEALTH_URL=$(node -e "const c = JSON.parse(require('fs').readFileSync('studio.config.json','utf8')); console.log(c.healthUrl || '')")
+          echo "prod_branch=$PROD_BRANCH" >> "$GITHUB_OUTPUT"
+          echo "health_url=$HEALTH_URL" >> "$GITHUB_OUTPUT"
+
+          git fetch origin "+refs/heads/$PROD_BRANCH:refs/remotes/origin/$PROD_BRANCH" --quiet || true
+          MAIN_SHA=$(git rev-parse --short HEAD)
+          echo "main_sha=$MAIN_SHA" >> "$GITHUB_OUTPUT"
+
+          if git rev-parse --verify "origin/$PROD_BRANCH" >/dev/null 2>&1; then
+            PROD_SHA=$(git rev-parse --short "origin/$PROD_BRANCH")
+            COUNT=$(git rev-list --count "origin/$PROD_BRANCH..HEAD")
+            echo "prod_sha=$PROD_SHA" >> "$GITHUB_OUTPUT"
+            echo "count=$COUNT" >> "$GITHUB_OUTPUT"
+            echo "### Release Candidate: \`$PROD_SHA\` -> \`$MAIN_SHA\` ($COUNT commit(s))" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$COUNT" -gt 0 ]; then
+              git log --oneline "origin/$PROD_BRANCH..HEAD" | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY"
+            fi
+          else
+            echo "prod_sha=none" >> "$GITHUB_OUTPUT"
+            echo "count=1" >> "$GITHUB_OUTPUT"
+            echo "### Initial Production Branch (\`$PROD_BRANCH\`) at \`$MAIN_SHA\`" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Exit early if production is already up to date
+        if: steps.diff.outputs.count == '0'
+        run: |
+          echo "Production (${{ steps.diff.outputs.prod_sha }}) already matches main (${{ steps.diff.outputs.main_sha }}). Nothing to release."
+
+      - name: Setup pnpm
+        if: steps.diff.outputs.count != '0' && inputs.dry_run != true
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        if: steps.diff.outputs.count != '0' && inputs.dry_run != true
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        if: steps.diff.outputs.count != '0' && inputs.dry_run != true
+        run: pnpm install --frozen-lockfile
+
+      - name: Release Gate (lint, typecheck, arch, test, build)
+        if: steps.diff.outputs.count != '0' && inputs.dry_run != true && inputs.skip_build_gate != true
+        run: |
+          pnpm lint
+          pnpm typecheck
+          pnpm verify:arch
+          pnpm test
+          pnpm build
+
+      - name: Apply Production DB Migrations (if configured)
+        if: steps.diff.outputs.count != '0' && inputs.dry_run != true
+        env:
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          HAS_MIGRATE=$(node -e "const p = JSON.parse(require('fs').readFileSync('package.json','utf8')); console.log(Boolean(p.scripts && p.scripts['db:migrate']))")
+          if [ "$HAS_MIGRATE" = "true" ] && { [ -n "$DIRECT_URL" ] || [ -n "$DATABASE_URL" ]; }; then
+            pnpm db:migrate
+          else
+            echo "Skipping DB migrate (no db:migrate script or DIRECT_URL/DATABASE_URL secret configured)."
+          fi
+
+      - name: Promote main -> production & cut GitHub Release
+        if: steps.diff.outputs.count != '0' && inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PROD_BRANCH="${{ steps.diff.outputs.prod_branch }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git push origin "HEAD:refs/heads/$PROD_BRANCH"
+          TAG="release/$(date -u +%Y.%m.%d)-${{ steps.diff.outputs.main_sha }}"
+          git tag -a "$TAG" -m "Production release $TAG"
+          git push origin "$TAG"
+          gh release create "$TAG" --title "$TAG" --generate-notes
+
+      - name: Post-Deploy Health Verification
+        if: steps.diff.outputs.count != '0' && inputs.dry_run != true && steps.diff.outputs.health_url != ''
+        run: |
+          TARGET="${{ steps.diff.outputs.main_sha }}"
+          HEALTH_URL="${{ steps.diff.outputs.health_url }}"
+          echo "Polling $HEALTH_URL for build $TARGET..."
+          for i in $(seq 1 18); do
+            LIVE=$(curl -fsS --max-time 5 "$HEALTH_URL" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.build || 'unknown')" 2>/dev/null || echo "unreachable")
+            echo "Attempt $i/18: live=$LIVE target=$TARGET"
+            if [[ "$LIVE" == "$TARGET"* || "$TARGET" == "$LIVE"* ]] && [ "$LIVE" != "unknown" ]; then
+              echo "Verified live production build: \`$LIVE\`" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::warning::Health endpoint did not report $TARGET within 3 minutes (last seen: $LIVE). Check hosting dashboard."
+          echo "**Warning:** Health endpoint last reported \`$LIVE\` (expected \`$TARGET\`). Check hosting deployments." >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { renderStateMarkdown } from "../generate-state.mjs";
+
+describe("tooling/generate-state", () => {
+  it("renders release status, open PR locks, claimed issues, ready queue, and commits", () => {
+    const md = renderStateMarkdown({
+      generatedAt: "2026-12-06T00:00:00.000Z",
+      productionSha: "92da160",
+      unreleasedCount: 2,
+      openPrs: [
+        {
+          number: 12,
+          title: "Add onboarding flow",
+          branch: "feat/onboarding",
+          files: ["apps/web/app/page.tsx"],
+        },
+      ],
+      claimedIssues: [{ number: 11, title: "Design onboarding", lease: "Claimed by agent at 2026-12-06T00:00Z" }],
+      readyIssues: [{ number: 14, title: "Add telemetry" }],
+      recentCommits: ["92da160 feat: add health route"],
+    });
+
+    expect(md).toContain("production `92da160`");
+    expect(md).toContain("**2 unreleased commit(s) on `main`**");
+    expect(md).toContain("PR #12");
+    expect(md).toContain("`apps/web/app/page.tsx`");
+    expect(md).toContain("#11");
+    expect(md).toContain("#14");
+    expect(md).toContain("`92da160`");
+  });
+
+  it("renders clean empty states when synchronized and idle", () => {
+    const md = renderStateMarkdown({
+      generatedAt: "2026-12-06T00:00:00.000Z",
+      productionSha: "92da160",
+      unreleasedCount: 0,
+      openPrs: [],
+      claimedIssues: [],
+      readyIssues: [],
+      recentCommits: [],
+    });
+
+    expect(md).toContain("in sync with `main`");
+    expect(md).toContain("None — all surfaces are open.");
+    expect(md).toContain("None currently claimed.");
+  });
+});
