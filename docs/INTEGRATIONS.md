@@ -22,7 +22,16 @@ This template only documents integrations that have been **live-verified in prod
   - `apps/web/vercel.json` sets `"git": { "deploymentEnabled": { "*": false, "production": true } }`.
   - Merges to `main` and feature branches create **0** Vercel deployments.
   - Only **Release to Production** (fast-forwarding `production`) creates **1** atomic production deployment.
-- **One-time Vercel Dashboard setup (2 minutes):**
+- **Preferred — Automated setup via Vercel Plugin / MCP:**
+  - During `BOOTSTRAP.md` Phase 3, AI agents check for and surface the **Vercel plugin / MCP** first (if supported by the host client) before falling back to manual dashboard steps.
+  - Once connected, the agent automates:
+    1. Discovering the target Vercel team (`list_teams`).
+    2. Creating and linking the project to the GitHub repo with **Root Directory** = `apps/web` (`create_git_project` or `create_project` + `update_project`).
+    3. Configuring environment variables if needed (`create_project_env`).
+    4. Reading the live production domain (`get_project` / `list_project_domains`) and updating `studio.config.json` (`"healthUrl": "https://<your-domain>/api/v1/health"`).
+  - **Remaining 1-click dashboard step (15 seconds):** Vercel's MCP project-update API does not currently expose Production Branch Tracking. Verify the production branch with `get_project`; if it is still `main`, open **Project Settings → Environments → Production → Branch Tracking**, change `main` to `production`, and click **Save**.
+    *(Note: Vercel moved Production Branch from the `Git` tab to `Environments → Production → Branch Tracking`.)*
+- **Fallback — One-time Vercel Dashboard setup (2 minutes, no plugin/MCP):**
   1. Import your repo at [vercel.com/new](https://vercel.com/new) with **Root Directory** = `apps/web`.
   2. Go to **Project Settings → Environments → Production → Branch Tracking**.
      *(Note: Vercel moved Production Branch from the `Git` tab to `Environments → Production → Branch Tracking`.)*

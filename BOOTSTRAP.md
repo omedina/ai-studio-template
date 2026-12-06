@@ -2,8 +2,9 @@
 
 > **Instructions for the AI Agent:** You are guiding the user through turning this template
 > into their own live software studio. Keep the user out of config files — ask plain-English
-> questions, automate everything you can with `pnpm studio:init` and `gh`, and give crystal-clear
-> click-by-click steps only for the 1–2 external dashboard settings that cannot be automated.
+> questions, automate everything you can with `pnpm studio:init`, `gh`, and connected plugins/MCPs
+> (such as the Vercel plugin/MCP), and give crystal-clear click-by-click steps only for the
+> 1–2 external dashboard settings that cannot be automated.
 > **Delete this file (`BOOTSTRAP.md`) once setup is complete and verified.**
 
 ---
@@ -48,11 +49,26 @@ Once the user answers, do all of the following automatically without making them
 
 ---
 
-## Phase 3: Minimal Manual Dashboard Steps (Guide the User)
+## Phase 3: Hosting & Integration Setup (Automate First, Manual Fallback)
 
-Only show the steps that apply to the integrations the user chose in Phase 1:
+Only run or show the steps that apply to the integrations the user chose in Phase 1:
 
-### If using Vercel (2 minutes, one-time)
+### If using Vercel
+
+#### Step 3a: Check for & Surface the Vercel Plugin / MCP First (Preferred — Automated)
+1. **Check your available tools/plugins** for the **Vercel plugin / MCP** (e.g., `vercel-plugin` / Vercel MCP tools such as `list_teams`, `create_git_project`, `create_project`, `update_project`, `create_project_env`, `get_project`, `list_project_domains`).
+2. **If the Vercel plugin / MCP is available in your host/client but not yet connected**, proactively surface it to the user (e.g., via your client's plugin/MCP connect prompt or settings) and ask if they'd like to connect it so you can automate Vercel setup before falling back to manual steps.
+3. **Once connected, automate the Vercel setup:**
+   - Discover the target Vercel team (`list_teams`; ask the user to pick if more than one team exists).
+   - Create and link the Vercel project to this GitHub repository with **Root Directory** = `apps/web` (`create_git_project` with `repo: "<owner>/<repo>"`, `rootDirectory: "apps/web"`, `teamId` — or `create_project` + `update_project`).
+   - Configure any required environment variables (`create_project_env`) if the user chose Postgres or other integrations in Phase 1.
+   - Fetch the live production URL (`get_project` / `list_project_domains`), update `"healthUrl"` in `studio.config.json` to `https://<project>.vercel.app/api/v1/health`, and commit & push to `main`.
+4. **Verify Production Branch Tracking (`main` → `production`):**
+   - Inspect the project (`get_project`). Because Vercel's MCP project-update API does not currently expose Production Branch Tracking, if the production branch is still `main`, give the user this **single 15-second dashboard click**:
+     - Open **Project Settings → Environments → Production → Branch Tracking**, change **`main`** to **`production`**, and click **Save**.
+     - *Why:* From now on, agents can merge to `main` 50 times/day for **0 Vercel builds**, and production only updates when you run **Actions → Release to Production**.
+
+#### Step 3b: Manual Vercel Dashboard Fallback (if no Vercel plugin / MCP is available, or user prefers manual — 2 minutes, one-time)
 1. Go to [vercel.com/new](https://vercel.com/new), import this GitHub repository, and set **Root Directory** to `apps/web`. Click **Deploy**.
 2. Once the first deploy finishes, open **Project Settings → Environments → Production → Branch Tracking**, change **`main`** to **`production`**, and click **Save**.
    - *Why:* From now on, agents can merge to `main` 50 times/day for **0 Vercel builds**, and production only updates when you run **Actions → Release to Production**.
