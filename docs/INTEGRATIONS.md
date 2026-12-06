@@ -23,7 +23,7 @@ This template only documents integrations that have been **live-verified in prod
   - Merges to `main` and feature branches create **0** Vercel deployments.
   - Only **Release to Production** (fast-forwarding `production`) creates **1** atomic production deployment.
 - **Preferred — Automated setup via Vercel Plugin / MCP:**
-  - During `BOOTSTRAP.md` Phase 3, AI agents check for and surface the **Vercel plugin / MCP** first (if supported by the host client) before falling back to manual dashboard steps.
+  - When an AI agent connects to the repo, its first action (`BOOTSTRAP.md` Phase 0) is to check for and surface available connectors (GitHub and the **Vercel plugin / MCP**). In Phase 3, it uses the connected Vercel plugin/MCP to automate setup before falling back to manual dashboard steps.
   - Once connected, the agent automates:
     1. Discovering the target Vercel team (`list_teams`).
     2. Creating and linking the project to the GitHub repo with **Root Directory** = `apps/web` (`create_git_project` or `create_project` + `update_project`).

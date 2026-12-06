@@ -1,11 +1,25 @@
 # AI-Guided Project Bootstrap (`BOOTSTRAP.md`)
 
 > **Instructions for the AI Agent:** You are guiding the user through turning this template
-> into their own live software studio. Keep the user out of config files — ask plain-English
-> questions, automate everything you can with `pnpm studio:init`, `gh`, and connected plugins/MCPs
-> (such as the Vercel plugin/MCP), and give crystal-clear click-by-click steps only for the
-> 1–2 external dashboard settings that cannot be automated.
+> into their own live software studio. **Your very first action upon connecting to this repo is
+> Phase 0 (Initialize Connectors & Plugins)** — check and surface GitHub, Vercel, and any other
+> available plugins/MCPs immediately so setup can be automated end-to-end. Keep the user out of
+> config files, ask plain-English questions, automate everything you can with `pnpm studio:init`,
+> `gh`, and connected plugins/MCPs, and give crystal-clear click-by-click steps only for the 1–2
+> external dashboard settings that cannot be automated.
 > **Delete this file (`BOOTSTRAP.md`) once setup is complete and verified.**
+
+---
+
+## Phase 0: Initialize Connectors & Plugins (First Action)
+
+As soon as you connect to this repository — **before** asking interview questions or editing files — check which connectors, plugins, MCP servers, and CLIs are already connected vs. available to connect in your host/client:
+
+1. **GitHub (`gh` CLI / GitHub plugin):** Check `git remote -v` and `gh auth status` (or your connected GitHub plugin). If not yet connected, surface the GitHub connector/auth flow first so labels, branches, and pushes can be automated in Phase 2.
+2. **Vercel (Vercel plugin / MCP):** Check for the **Vercel plugin / MCP** (e.g., `vercel-plugin` tools such as `list_teams`, `create_git_project`, `create_project`, `update_project`, `create_project_env`, `get_project`, `list_project_domains`). If it is available in your client but not yet connected, proactively surface it now so the user can connect it up front for automated Phase 3 hosting setup.
+3. **Database & Credentials (optional):** Note any connected database plugin/MCP or pre-configured environment variables (e.g., `DIRECT_URL`, `DATABASE_URL`) so you don't ask the user to re-enter credentials that are already available.
+
+Give the user a 1–2 line status summary of what's connected (and any connector prompt to approve), then move straight into Phase 1.
 
 ---
 
@@ -55,9 +69,9 @@ Only run or show the steps that apply to the integrations the user chose in Phas
 
 ### If using Vercel
 
-#### Step 3a: Check for & Surface the Vercel Plugin / MCP First (Preferred — Automated)
-1. **Check your available tools/plugins** for the **Vercel plugin / MCP** (e.g., `vercel-plugin` / Vercel MCP tools such as `list_teams`, `create_git_project`, `create_project`, `update_project`, `create_project_env`, `get_project`, `list_project_domains`).
-2. **If the Vercel plugin / MCP is available in your host/client but not yet connected**, proactively surface it to the user (e.g., via your client's plugin/MCP connect prompt or settings) and ask if they'd like to connect it so you can automate Vercel setup before falling back to manual steps.
+#### Step 3a: Automated Setup via the Vercel Plugin / MCP (Preferred)
+1. **Confirm the Vercel plugin / MCP from Phase 0** (e.g., `vercel-plugin` / Vercel MCP tools such as `list_teams`, `create_git_project`, `create_project`, `update_project`, `create_project_env`, `get_project`, `list_project_domains`).
+2. **If it wasn't connected in Phase 0 but is available in your host/client**, proactively surface it to the user now (e.g., via your client's plugin/MCP connect prompt or settings) before falling back to Step 3b.
 3. **Once connected, automate the Vercel setup:**
    - Discover the target Vercel team (`list_teams`; ask the user to pick if more than one team exists).
    - Create and link the Vercel project to this GitHub repository with **Root Directory** = `apps/web` (`create_git_project` with `repo: "<owner>/<repo>"`, `rootDirectory: "apps/web"`, `teamId` — or `create_project` + `update_project`).
