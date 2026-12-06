@@ -1,0 +1,57 @@
+name: Studio Digest (Weekly Health Heartbeat)
+
+on:
+  schedule:
+    # Mondays at 15:00 UTC (8:00 AM Pacific)
+    - cron: "0 15 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  digest:
+    name: Weekly Studio Digest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 50
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Generate Studio Digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node tooling/studio-digest.mjs > digest.md
+          cat digest.md
+      - name: Post or update Studio Digest GitHub Issue
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("node:fs");
+            const digest = fs.readFileSync("digest.md", "utf8");
+            const { owner, repo } = context.repo;
+            const title = `Studio Digest — ${new Date().toISOString().slice(0, 10)}`;
+            const openIssues = await github.rest.issues.listForRepo({
+              owner,
+              repo,
+              state: "open",
+              labels: "rsi:telemetry",
+              per_page: 20,
+            });
+            const existing = openIssues.data.find((i) => i.title === title);
+            if (existing) {
+              await github.rest.issues.update({ owner, repo, issue_number: existing.number, body: digest });
+            } else {
+              await github.rest.issues.create({
+                owner,
+                repo,
+                title,
+                labels: ["rsi:telemetry"],
+                body: digest,
+              });
+            }

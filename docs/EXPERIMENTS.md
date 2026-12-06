@@ -27,3 +27,11 @@
 ### 5. Annotated Git tags in GitHub Actions require `user.name` and `user.email`
 - **Failure mode:** `git tag -a` exits 128 (`Committer identity unknown`) on clean GitHub-hosted runners.
 - **Permanent ratchet:** `release.yml` sets `github-actions[bot]` identity before tagging.
+
+### 6. Vercel Serverless Functions enforce a hard 4.5 MB request body cap (HTTP 413)
+- **Failure mode:** Uploading multiple images or PDFs in a single JSON POST request fails in production with HTTP 413 even when it works on `localhost`.
+- **Permanent ratchet:** Compress images client-side and extract/upload one file per request before sending structured payloads to chat/API routes (documented in `apps/web/AGENTS.md`).
+
+### 7. iOS Safari flex-column card collapse (`overflow: hidden` + `flex-shrink: 1`)
+- **Failure mode:** Cards inside a scrollable `display: flex; flex-direction: column` container can collapse vertically to 0px on iOS Safari when `overflow: hidden` is combined with default `flex-shrink: 1`.
+- **Permanent ratchet:** Always set `flex: 0 0 auto` on non-shrinking cards inside scrollable flex columns (documented in `apps/web/AGENTS.md`).

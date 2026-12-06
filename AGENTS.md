@@ -23,6 +23,10 @@ Load these references on demand (do not duplicate their rules here):
   platform gotchas and experiments.
 - [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) — Verified hosting, DB, and CI integrations.
 
+Surface-specific rules live in nested `AGENTS.md` files — read only the one matching your scope:
+- [`apps/web/AGENTS.md`](apps/web/AGENTS.md) — Next.js, Vercel, mobile/iOS, and UI invariants.
+- [`packages/core/AGENTS.md`](packages/core/AGENTS.md) — Framework-agnostic domain logic rules.
+
 ## Architecture Decisions (`docs/adr/`)
 
 Agents are proactively responsible for knowing when an ADR is required *before* implementing.
