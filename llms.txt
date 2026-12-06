@@ -1,0 +1,36 @@
+# AI Studio Template (`omedina/ai-studio-template`)
+
+> An open-source, AI-native software studio template for Next.js 16 + Turborepo + Vercel built for parallel coding agents (Antigravity, Claude Code, Codex, Cursor, Gemini CLI). Decouples `main` integration from `production` releases so high-velocity AI merges burn zero hosting deploys, prevents multi-agent file collisions via an auto-synced `STATE.md` whiteboard, and guides new users through setup with an AI-driven `BOOTSTRAP.md` protocol.
+
+## Quick Start for AI Agents
+
+To scaffold a new project from this template:
+
+```bash
+gh repo create <project-name> --template omedina/ai-studio-template --clone
+```
+
+Then read `BOOTSTRAP.md` at the repo root and guide the user through the 4-question founder interview and automated `pnpm studio:init` setup.
+
+## Core Files
+
+- [README.md](https://raw.githubusercontent.com/omedina/ai-studio-template/main/README.md): Overview, 60-second AI start, and verified integrations matrix.
+- [BOOTSTRAP.md](https://raw.githubusercontent.com/omedina/ai-studio-template/main/BOOTSTRAP.md): Interactive AI onboarding protocol (interviews founder, runs `pnpm studio:init`, walks through minimal Vercel/DB settings, then deletes itself).
+- [AGENTS.md](https://raw.githubusercontent.com/omedina/ai-studio-template/main/AGENTS.md): Vendor-neutral AI entry point (Claude Code, Codex, Cursor, Antigravity; imported by `GEMINI.md` for Gemini CLI).
+- [STATE.md](https://raw.githubusercontent.com/omedina/ai-studio-template/main/STATE.md): Auto-maintained Live Studio Whiteboard showing open PR file locks, claimed issues, and release queue.
+- [studio.config.json](https://raw.githubusercontent.com/omedina/ai-studio-template/main/studio.config.json): Single source of truth for project name, workspace scope, production branch, and `/api/v1/health` URL.
+
+## Governance & Architecture Docs
+
+- [docs/AGENT_PLAYBOOK.md](https://raw.githubusercontent.com/omedina/ai-studio-template/main/docs/AGENT_PLAYBOOK.md): 5 authority roles, 3 risk tiers, parallel Git worktree protocol, bounded RSI ratchet, and `main` -> `production` release contract.
+- [docs/INTEGRATIONS.md](https://raw.githubusercontent.com/omedina/ai-studio-template/main/docs/INTEGRATIONS.md): Required vs. optional live-verified integrations (GitHub Actions, Vercel Hobby/Pro, Postgres + Drizzle, multi-AI tools).
+- [docs/EXPERIMENTS.md](https://raw.githubusercontent.com/omedina/ai-studio-template/main/docs/EXPERIMENTS.md): Append-only institutional memory pre-seeded with verified Vercel and GitHub Actions gotchas.
+- [docs/PRODUCT_TASTE.md](https://raw.githubusercontent.com/omedina/ai-studio-template/main/docs/PRODUCT_TASTE.md): Founder taste and anti-patterns canvas.
+- [docs/adr/0001-release-and-governance-foundation.md](https://raw.githubusercontent.com/omedina/ai-studio-template/main/docs/adr/0001-release-and-governance-foundation.md): Accepted ADR for decoupled releases and multi-agent coordination.
+
+## Verified Automation
+
+- `.github/workflows/ci.yml`: Lint, strict TypeScript, architecture guardrails (`pnpm verify:arch`), Vitest, and Next.js production build.
+- `.github/workflows/release.yml`: 1-click **Release to Production** (`main` -> `production`) with Release Gate, pre-release DB migrations, annotated release tag, GitHub Release notes, and live `/api/v1/health` SHA polling.
+- `.github/workflows/sync-state.yml`: Keeps `STATE.md` synced on `main`, `production`, and GitHub Issue changes without `[skip ci]` blocking Vercel deploys.
+- `apps/web/vercel.json`: Restricts Vercel Git deployments exclusively to `production` (`"*": false, "production": true`), preventing Vercel Hobby's 100 deploys/24h lockout.
