@@ -118,6 +118,22 @@ function checkpoint(r,branch,note) {
   publish(branch);
   gh("pr","comment",String(p.number),"--repo",r,"--body","Checkpoint "+git("rev-parse","HEAD")+"; next: "+note);
 }
+export function registrationLeaseArgs(sha) {
+  return ["push","--force-with-lease=refs/heads/studio/registration-lock:","origin",sha+":refs/heads/studio/registration-lock"];
+}
+function withRegistrationLock(fn) {
+  const ref="refs/heads/studio/registration-lock";
+  if(git("ls-remote","origin",ref)) fail("Registration locked; inspect active registration before recovery.");
+  git("fetch","origin","main");
+  const tree=git("rev-parse","origin/main^{tree}");
+  const token=git("commit-tree",tree,"-p","origin/main","-m","studio registration "+randomUUID());
+  git(...registrationLeaseArgs(token));
+  if(git("ls-remote","origin",ref).split(/\s/)[0]!==token) fail("Registration ownership unverified.");
+  try {return fn();}
+  finally {
+    git("push","--force-with-lease="+ref+":"+token,"origin",":"+ref);
+  }
+}
 function start(r,args) {
   const [number,...scope]=args;
   const n=Number(number);
@@ -168,7 +184,7 @@ function recover(r,args) {
 function main() {
   const [action,...args]=process.argv.slice(2);
   const r=repo();
-  if(action==="start") return args[0]==="--resume"?recover(r,args.slice(1)):start(r,args);
+  if(action==="start") return withRegistrationLock(()=>args[0]==="--resume"?recover(r,args.slice(1)):start(r,args));
   const branch=git("branch","--show-current");
   if(!/^agent\/task\/\d+-[a-f0-9-]+$/.test(branch)) fail("Not a registered task branch.");
   if(action==="checkpoint") {
