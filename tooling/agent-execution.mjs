@@ -222,7 +222,7 @@ function main() {
   if(action==="finish") {
     checkpoint(r,branch,"verify acceptance criteria");
     const verified=git("rev-parse","HEAD");
-    for(const command of ["lint","typecheck","verify:arch","test","build"]) {
+    for(const command of ["lint","typecheck","verify:arch","memory:verify","test","build"]) {
       execFileSync("pnpm",[command],{stdio:"inherit"});
     }
     if(git("status","--porcelain")||git("rev-parse","HEAD")!==verified||git("ls-remote","origin","refs/heads/"+branch).split(/\s/)[0]!==verified) fail("Verified tree changed during testing.");

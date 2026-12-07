@@ -22,7 +22,7 @@ Require normal CI and independent review. Configure main rulesets to require pul
 
 ## Acceptance
 
-Run pnpm agent:test, lint, typecheck, verify:arch, test, build; then perform a two-checkout interruption exercise on a disposable repository. Confirm a fresh worker resumes from the remote checkpoint, old PR is closed, unpublished bytes are not represented as durable, overlapping work is refused, and production is unchanged. The automated CLI integration test uses a real bare Git remote with a simulated GitHub API and verification commands; it does not establish real GitHub API or cross-provider compatibility. Cross-provider validation and branch ruleset configuration are rollout gates.
+Run pnpm agent:test, lint, typecheck, verify:arch, memory:verify, test, build; then perform a two-checkout interruption exercise on a disposable repository. Confirm a fresh worker resumes from the remote checkpoint, old PR is closed, unpublished bytes are not represented as durable, overlapping work is refused, and production is unchanged. The automated CLI integration test uses a real bare Git remote with a simulated GitHub API and verification commands; it does not establish real GitHub API or cross-provider compatibility. Cross-provider validation and branch ruleset configuration are rollout gates.
 
 ## Knowledge continuity
 

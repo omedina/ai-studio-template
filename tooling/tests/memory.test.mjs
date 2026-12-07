@@ -1,6 +1,7 @@
 import {describe,it,expect} from "vitest";
 import {parseRecord,search,renderIndex,collect,verify,context,identityStatus} from "../memory.mjs";
-import {mkdtempSync,mkdirSync,writeFileSync,rmSync,symlinkSync} from "node:fs";
+import {mkdtempSync,mkdirSync,writeFileSync,rmSync,symlinkSync,cpSync,readFileSync} from "node:fs";
+import {execFileSync} from "node:child_process";
 import {tmpdir} from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
@@ -56,3 +57,35 @@ it("rejects symlink evidence and duplicate cross-scope identifiers",()=>{
   put("system",{...meta,scope:"system"});expect(()=>collect(temp)).toThrow("Duplicate memory ID");
  }finally{rmSync(temp,{recursive:true,force:true});}
 });
+
+it("generated instance operates independently, retains product knowledge, and rejects source identity spoofing",()=>{
+ const source=fileURLToPath(new URL("../../",import.meta.url));
+ const root=mkdtempSync(path.join(tmpdir(),"memory-instance-"));
+ const env={...process.env,GITHUB_ACTIONS:"false",GITHUB_REPOSITORY:"example/fixture"};
+ const git=(...args)=>execFileSync("git",args,{cwd:root,env,stdio:"pipe"});
+ const cli=(...args)=>execFileSync(process.execPath,["tooling/memory.mjs",...args],{cwd:root,env,encoding:"utf8",stdio:"pipe"});
+ const write=(rel,text)=>writeFileSync(path.join(root,rel),text);
+ try{
+  for(const rel of ["docs","tooling","AGENTS.md","STATE.md","BOOTSTRAP.md","studio.config.json","apps/web/AGENTS.md"]){
+   mkdirSync(path.dirname(path.join(root,rel)),{recursive:true});
+   cpSync(path.join(source,rel),path.join(root,rel),{recursive:true,filter:p=>!p.includes("node_modules")});
+  }
+  git("init","--initial-branch=main");git("remote","add","origin","https://github.com/example/fixture.git");
+  expect(JSON.parse(cli("context","recovery")).bootstrapOnly).toBe(true);
+  const config=JSON.parse(readFileSync(path.join(root,"studio.config.json"),"utf8"));
+  write("studio.config.json",JSON.stringify({...config,projectName:"fixture"}));
+  rmSync(path.join(root,"BOOTSTRAP.md"));
+  expect(()=>cli("verify")).toThrow();
+  write("docs/memory/product/IDENTITY.md","# Product identity\n\nStatus: INITIALIZED\n\nExplicit founder intent: local calendar journal.\n");
+  mkdirSync(path.join(root,"docs/memory/product/knowledge"),{recursive:true});
+  write("docs/memory/product/knowledge/date-handling.md","<!-- memory "+JSON.stringify(meta)+" -->\nLocal calendar days are not UTC instants.\n");
+  expect(()=>cli("verify")).toThrow();
+  cli("index");expect(cli("verify")).toContain("Memory integrity verified");
+  const packet=JSON.parse(cli("context","calendar","--path","apps/web/"));
+  expect(packet.bootstrapOnly).toBe(false);
+  expect(packet.mandatory).toContain("apps/web/AGENTS.md");
+  expect(packet.candidates.some(e=>e.id==="date-handling"&&e.scope==="product")).toBe(true);
+  git("remote","set-url","origin","https://github.com/omedina/ai-studio-template.git");
+  expect(()=>cli("verify")).toThrow();
+ }finally{rmSync(root,{recursive:true,force:true});}
+},30000);
