@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sync-studio-whiteboard
+  group: sync-studio-whiteboard-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -28,10 +28,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: main
-          fetch-depth: 50
+          ref: ${{ github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.pull_request.head.sha || 'main' }}
+          fetch-depth: 0
+          persist-credentials: false
       - name: Fetch production release pointer
-        run: git fetch origin +refs/heads/production:refs/remotes/origin/production --depth=50 --quiet || true
+        run: git show-ref --verify refs/remotes/origin/production || echo 'Production pointer unavailable'
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
@@ -39,4 +40,10 @@ jobs:
       - name: Publish live snapshot to job summary
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node tooling/generate-state.mjs >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "Verified checkout: $(git rev-parse HEAD)"
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" && "${{ github.event.action }}" != "closed" ]]; then
+            test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          fi
+          set -o pipefail
+          node tooling/generate-state.mjs | tee -a "$GITHUB_STEP_SUMMARY"

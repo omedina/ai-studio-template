@@ -39,6 +39,7 @@ Operate in one clear role per session to keep incentives clean:
 4. Use `pnpm agent:finish` to checkpoint and verify before requesting review.
 5. Explicitly transfer stale ownership with the recovery command; retain old branches.
 6. Never merge a draft, an overlapping task, or work with unknown ownership.
+7. Treat merge as integration, not delivery. Follow the post-merge acceptance gate in DURABLE_EXECUTION.md; close issues only after exact merged operational checks and task-specific evidence pass.
 
 ---
 
