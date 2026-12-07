@@ -15,6 +15,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { checkpointStatus } from "./generate-state.mjs";
+
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const studioConfig = JSON.parse(readFileSync(path.join(repoRoot, "studio.config.json"), "utf8"));
 const prodBranch = studioConfig.productionBranch || "production";
@@ -94,7 +96,7 @@ const prsRaw = run("gh", [
   "--state",
   "open",
   "--json",
-  "number,title,headRefName,updatedAt,files,body,isDraft,headRefOid",
+  "number,title,headRefName,updatedAt,files,body,isDraft,headRefOid,commits",
   "--limit","1000",
 ]);
 
@@ -124,7 +126,10 @@ if (prs.length === 0) {
     const files = (pr.files ?? []).map((f) => f.path);
     console.log(`  PR #${pr.number} [${pr.headRefName}] ${pr.isDraft?"DRAFT":"REVIEW"} ${pr.headRefOid}: ${pr.title}`);
     const task=(pr.body||"").match(/<!-- studio-task (\{[^\n]*\}) -->/);
-    if(task) console.log("    Declared task: "+task[1]);
+    if(task) {
+      console.log("    Declared task: "+task[1]);
+      console.log("    "+checkpointStatus(pr.commits?.find(c=>c.oid===pr.headRefOid)?.committedDate,new Date().toISOString(),pr.isDraft));
+    }
     if (files.length > 0) {
       console.log(`    Files: ${files.slice(0, 8).join(", ")}${files.length > 8 ? ` (+${files.length - 8} more)` : ""}`);
     }

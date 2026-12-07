@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
  *   releaseUnknown?: boolean;
  *   productionSha?: string | null;
  *   unreleasedCount?: number;
- *   openPrs: Array<{ number: number; title: string; branch: string; files: string[] }>;
+ *   openPrs: Array<{ number: number; title: string; branch: string; files: string[]; checkpointAt?: string; task?: number; draft?: boolean }>;
  *   claimedIssues: Array<{ number: number; title: string; lease: string }>;
  *   readyIssues: Array<{ number: number; title: string }>;
  *   recentCommits: string[];
@@ -34,6 +34,12 @@ import { fileURLToPath } from "node:url";
  * @param {StudioStateSnapshot} snap
  * @returns {string}
  */
+export function checkpointStatus(at, now, draft = true) {
+  const minutes = Math.floor((Date.parse(now) - Date.parse(at)) / 60000);
+  if (!Number.isFinite(minutes) || minutes < 0) return "checkpoint age unknown";
+  return `${minutes}m since head commit${draft && minutes >= 30 ? " — stale candidate; verify owner before takeover" : ""}`;
+}
+
 export function renderStateMarkdown(snap) {
   const prodLabel = snap.productionSha ? `\`${snap.productionSha}\`` : "not initialized";
   const unreleased = snap.unreleasedCount ?? 0;
@@ -62,7 +68,7 @@ export function renderStateMarkdown(snap) {
         pr.files.length > 0
           ? ` — locked: ${pr.files.slice(0, 8).map((f) => `\`${f}\``).join(", ")}${pr.files.length > 8 ? ` (+${pr.files.length - 8} more)` : ""}`
           : "";
-      lines.push(`- **PR #${pr.number}** (\`${pr.branch}\`): ${pr.title}${fileSummary}`);
+      lines.push(`- **PR #${pr.number}** (\`${pr.branch}\`): ${pr.title}${fileSummary}${pr.task ? ` — task #${pr.task} · ${checkpointStatus(pr.checkpointAt, snap.generatedAt, pr.draft)}` : ""}`);
     }
   }
 
@@ -138,12 +144,15 @@ export function collectLiveStudioState(repoRoot) {
 
   const prsJson = runCmd(
     "gh",
-    ["pr", "list", "--state", "open", "--limit", "1000", "--json", "number,title,headRefName,files,body,headRefOid,isDraft"],
+    ["pr", "list", "--state", "open", "--limit", "1000", "--json", "number,title,headRefName,files,body,headRefOid,isDraft,commits"],
     repoRoot,
   );
   const openPrs = prsJson
     ? JSON.parse(prsJson).map((pr) => ({
         number: pr.number,
+        checkpointAt: pr.commits?.find(c => c.oid === pr.headRefOid)?.committedDate,
+        task: JSON.parse(pr.body?.match(/<!-- studio-task (\{[^\n]*\}) -->/)?.[1] || "{}").issue,
+        draft: pr.isDraft,
         title: pr.title,
         branch: pr.headRefName + " @ " + pr.headRefOid + (pr.isDraft ? " (draft)" : ""),
         files: [...(pr.files ?? []).map((f) => f.path), ...((pr.body||"").match(/<!-- studio-task (\{[^\n]*\}) -->/) ? JSON.parse(pr.body.match(/<!-- studio-task (\{[^\n]*\}) -->/)[1]).scope : [])],

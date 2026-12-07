@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderStateMarkdown } from "../generate-state.mjs";
+import { renderStateMarkdown, checkpointStatus } from "../generate-state.mjs";
 
 describe("tooling/generate-state", () => {
   it("renders release status, open PR locks, claimed issues, ready queue, and commits", () => {
@@ -51,4 +51,10 @@ it("unavailable coordination never appears idle", () => {
   const md = renderStateMarkdown({generatedAt: "2026-12-06T00:00:00Z", coordinationUnknown: true, openPrs: [], claimedIssues: [], readyIssues: [], recentCommits: []});
   expect(md).toContain("UNKNOWN");
   expect(md).not.toContain("None currently claimed.");
+});
+
+it("distinguishes stale draft candidates from verified interruption", () => {
+  expect(checkpointStatus("2026-12-06T00:00:00Z","2026-12-06T00:30:00Z")).toContain("verify owner before takeover");
+  expect(checkpointStatus("2026-12-06T00:00:00Z","2026-12-06T00:30:00Z",false)).not.toContain("stale candidate");
+  expect(checkpointStatus("", "2026-12-06T00:30:00Z")).toContain("unknown");
 });

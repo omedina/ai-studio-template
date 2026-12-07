@@ -43,3 +43,8 @@
 ### 9. Match the workspace test runner and initialize package manager before cache discovery
 - Verified in PR #3, CI runs 47739919975 and 47739920001: Vitest discovered a node:test file but reported no suite; setup-node attempted pnpm cache discovery before pnpm was installed.
 - Ratchet: use Vitest for workspace tests and disable setup-node package-manager cache in the standalone policy job before installing pnpm.
+
+### 10. Durable execution acceptance evidence
+- CI at a042f05: lifecycle tests pass against real Git and a simulated GitHub API. Git URL rewriting in the fixture revealed that remote get-url expands insteadOf rules; read configured origin for identity instead.
+- Live connector fixture #4, PRs #5 and #6: empty registration commit accepted; remote checkpoint 15279c33cb91465821fc53dfe547dc49a1c26387 recovered with identical blob SHA. Both fixture PRs and the issue closed without merging. This is not independent model or live shell CLI validation.
+- Repository rulesets query returned none and both main and production were unprotected. Required checks cannot be claimed enforced. Admin setup remains a rollout gate; do not silently bypass it or break release/whiteboard bot writes.
