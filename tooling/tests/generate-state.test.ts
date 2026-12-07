@@ -41,7 +41,14 @@ describe("tooling/generate-state", () => {
     });
 
     expect(md).toContain("in sync with `main`");
-    expect(md).toContain("None — all surfaces are open.");
+    expect(md).toContain("No open PRs reported; check live task claims before editing.");
     expect(md).toContain("None currently claimed.");
   });
+});
+
+
+it("unavailable coordination never appears idle", () => {
+  const md = renderStateMarkdown({generatedAt: "2026-12-06T00:00:00Z", coordinationUnknown: true, openPrs: [], claimedIssues: [], readyIssues: [], recentCommits: []});
+  expect(md).toContain("UNKNOWN");
+  expect(md).not.toContain("None currently claimed.");
 });
