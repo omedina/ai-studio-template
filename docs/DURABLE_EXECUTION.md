@@ -23,3 +23,7 @@ Require normal CI and independent review. Configure main rulesets to require pul
 ## Acceptance
 
 Run pnpm agent:test, lint, typecheck, verify:arch, test, build; then perform a two-checkout interruption exercise on a disposable repository. Confirm a fresh worker resumes from the remote checkpoint, old PR is closed, unpublished bytes are not represented as durable, overlapping work is refused, and production is unchanged. The automated CLI integration test uses a real bare Git remote with a simulated GitHub API and verification commands; it does not establish real GitHub API or cross-provider compatibility. Cross-provider validation and branch ruleset configuration are rollout gates.
+
+## Knowledge continuity
+
+Before implementation resolve mandatory context and retrieve relevant memory using docs/memory/README.md. Checkpoint significant discoveries even before code changes: conclusion, evidence reference, failed approach (if meaningful), uncertainty and next action. Use a bounded note, never secrets or raw private conversations. Recovery reads the old issue, PR comments and checkpoint SHA before planning. Consolidate shared memory through separately scoped tasks when useful; a task with no lasting discovery needs no memory edit. Do not mistake a published note for a verified fact.

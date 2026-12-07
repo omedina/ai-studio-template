@@ -24,7 +24,11 @@
     "agent:start": "node tooling/agent-execution.mjs start",
     "agent:checkpoint": "node tooling/agent-execution.mjs checkpoint",
     "agent:finish": "node tooling/agent-execution.mjs finish",
-    "agent:test": "pnpm exec vitest run tooling/tests/agent-execution.test.mjs"
+    "agent:test": "pnpm exec vitest run tooling/tests/agent-execution.test.mjs",
+    "memory:context": "node tooling/memory.mjs context",
+    "memory:search": "node tooling/memory.mjs search",
+    "memory:index": "node tooling/memory.mjs index",
+    "memory:verify": "node tooling/memory.mjs verify"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
