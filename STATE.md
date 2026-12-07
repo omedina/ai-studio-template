@@ -1,7 +1,7 @@
 # Live Studio Whiteboard (`STATE.md`)
 
 > **Auto-maintained by `.github/workflows/sync-state.yml` — do not hand-edit.**
-> Last synced: `2026-12-07T09:33:15.567Z` · Any AI tool opening this repo should read this file first so parallel agents never collide.
+> Last synced: `2026-12-07T09:34:06.373Z` · Any AI tool opening this repo should read this file first so parallel agents never collide.
 > **Release Pipeline:** production `10d0752` · **3 unreleased commit(s) on `main`** (run *Release to Production* workflow to ship)
 
 ## 1. Open PRs & Locked Files (DO NOT overlap these paths)
