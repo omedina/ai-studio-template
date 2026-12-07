@@ -74,7 +74,7 @@ const prodDrifted = Boolean(
     !prodBranchSha.startsWith(prodBuild) &&
     !prodBuild.startsWith(prodBranchSha),
 );
-const releaseStatus = prodDrifted ? "RED ALERT (PROD DRIFT)" : "HEALTHY";
+const releaseStatus = prodDrifted ? "RED ALERT (PROD DRIFT)" : (!prodBranchSha || prodBuild === "unknown" ? "UNKNOWN" : "NO DRIFT DETECTED");
 
 const claimedRaw = run("gh", [
   "issue",
@@ -85,6 +85,7 @@ const claimedRaw = run("gh", [
   "open",
   "--json",
   "number,title,updatedAt,comments",
+  "--limit","1000",
 ]);
 
 const prsRaw = run("gh", [
@@ -93,7 +94,8 @@ const prsRaw = run("gh", [
   "--state",
   "open",
   "--json",
-  "number,title,headRefName,updatedAt,files",
+  "number,title,headRefName,updatedAt,files,body,isDraft,headRefOid",
+  "--limit","1000",
 ]);
 
 console.log(`=== MULTI-AGENT LIVE RADAR (${studioConfig.projectName || "studio"}) ===`);
@@ -113,13 +115,16 @@ if (prodDrifted) {
 console.log("");
 
 console.log("--- Open PRs & Touched Files (DO NOT overlap these scopes) ---");
-const prs = prsRaw ? JSON.parse(prsRaw) : [];
+if (!prsRaw || !claimedRaw) { console.error("UNKNOWN coordination: GitHub query failed; do not begin work."); process.exit(1); }
+const prs = JSON.parse(prsRaw);
 if (prs.length === 0) {
   console.log("  (none)");
 } else {
   for (const pr of prs) {
     const files = (pr.files ?? []).map((f) => f.path);
-    console.log(`  PR #${pr.number} [${pr.headRefName}]: ${pr.title}`);
+    console.log(`  PR #${pr.number} [${pr.headRefName}] ${pr.isDraft?"DRAFT":"REVIEW"} ${pr.headRefOid}: ${pr.title}`);
+    const task=(pr.body||"").match(/<!-- studio-task (\{[^\n]*\}) -->/);
+    if(task) console.log("    Declared task: "+task[1]);
     if (files.length > 0) {
       console.log(`    Files: ${files.slice(0, 8).join(", ")}${files.length > 8 ? ` (+${files.length - 8} more)` : ""}`);
     }
