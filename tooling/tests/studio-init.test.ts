@@ -26,3 +26,12 @@ describe("tooling/studio-init", () => {
     });
   });
 });
+
+import { isSourceTemplate } from "../studio-init.mjs";
+
+it("blocks the source template identity, not a generated project", () => {
+  expect(isSourceTemplate("https://github.com/omedina/ai-studio-template.git")).toBe(true);
+  expect(isSourceTemplate("git@github.com:omedina/ai-studio-template.git")).toBe(true);
+  expect(isSourceTemplate("ssh://git@github.com/omedina/AI-STUDIO-TEMPLATE")).toBe(true);
+  expect(isSourceTemplate("https://github.com/omedina/one-good-thing.git")).toBe(false);
+});

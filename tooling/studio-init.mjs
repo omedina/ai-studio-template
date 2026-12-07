@@ -11,6 +11,10 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+export function isSourceTemplate(remote) {
+  return /(?:github\.com[/:])omedina\/ai-studio-template(?:\.git)?\/?$/i.test(remote.trim());
+}
+
 export const STANDARD_LABELS = [
   { name: "agent:ready", color: "0E8A16", description: "Scoped and ready for an AI builder to claim" },
   { name: "agent:claimed", color: "1D76DB", description: "Currently leased by an active AI agent" },
@@ -81,6 +85,15 @@ const isDirectRun =
 if (isDirectRun) {
   const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const args = parseInitArgs(process.argv.slice(2));
+  const origin = tryRun("git", ["config", "--get", "remote.origin.url"], repoRoot);
+  if (!origin.ok || !origin.out) {
+    console.error("Cannot verify project identity. Configure a separate GitHub product repository before initialization.");
+    process.exit(1);
+  }
+  if (isSourceTemplate(origin.out)) {
+    console.error("Refusing to initialize source template. Generate a separate product repository and switch to it.");
+    process.exit(1);
+  }
 
   const configPath = path.join(repoRoot, "studio.config.json");
   const config = JSON.parse(readFileSync(configPath, "utf8"));

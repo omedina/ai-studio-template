@@ -3,6 +3,10 @@
 Read this file first. It is the vendor-neutral AI entry point (read natively by Claude Code,
 Codex, Cursor, and Antigravity; `GEMINI.md` imports this file for Gemini CLI).
 
+## Step -1: Verify repository identity before any writes
+
+The canonical source template is `omedina/ai-studio-template`. It is infrastructure, not a product workspace. Check the actual GitHub repository identity (configured Git origin or connector repository metadata) before interpreting a product request. If the user asks to build a product from the template, create a separate repository using GitHub template generation, then switch to it and verify its identity. If provisioning is unavailable, stop and report that single blocker; never implement the product, initialize, create a product branch, or open a product PR in the source template. Only explicitly requested template maintenance belongs here. A branch of the template is not a new project. Do not infer authorization to modify the template from a product brief.
+
 **If `BOOTSTRAP.md` still exists in the repo root**, this project has not been initialized yet —
 read [`BOOTSTRAP.md`](BOOTSTRAP.md) and guide the user through setup first.
 
