@@ -147,6 +147,7 @@ if (isDirectRun) {
 
   writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`, "utf8");
   console.log("Updated studio.config.json.");
+  console.log("Bootstrap: populate docs/memory/product/IDENTITY.md from explicit founder intent before removing BOOTSTRAP.md. Never reset existing identity. Run pnpm memory:verify.");
 
   if (args.createLabels) {
     let created = 0;

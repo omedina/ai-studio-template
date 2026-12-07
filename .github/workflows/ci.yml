@@ -31,5 +31,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm verify:arch
+      - run: pnpm memory:verify
+      - run: pnpm exec vitest run tooling/tests/memory.test.mjs
       - run: pnpm test
       - run: pnpm build

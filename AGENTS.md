@@ -22,6 +22,10 @@ and before delegation or expensive tests. Do not wait for token exhaustion.
 If coordination is unavailable, stop new implementation. Never report local-only work
 as durable. A connector-only agent must perform equivalent GitHub operations.
 
+## Memory lifecycle
+
+Read [memory protocol](docs/memory/README.md), product identity and system orientation. Before task planning use `pnpm memory:context -- "task words"` or read the two memory indexes directly. Resolve applicable ADRs and nested rules separately; memory is advisory. During bootstrap populate product identity from explicit founder intent and set `Status: INITIALIZED` before deleting BOOTSTRAP.md; do not repeat answered questions. Preserve significant discoveries in remote checkpoint notes; consolidate lasting lessons only when useful. Run memory:index and memory:verify after memory edits. No upstream dependency or cross-project publication.
+
 ## Operating Model ("AI-Owned, Founder Governed")
 
 Load these references on demand (do not duplicate their rules here):
