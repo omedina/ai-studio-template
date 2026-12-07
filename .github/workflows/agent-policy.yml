@@ -25,6 +25,9 @@ jobs:
           def meta(x):
               m=re.search(r'<!-- studio-task (\{[^\n]*\}) -->', x.get('body') or '')
               return json.loads(m.group(1)) if m else None
+          if p['state']=='closed':
+              print('::notice::Stale ownership event for closed PR; no active merge eligibility is implied.')
+              exit(0)
           m=meta(p)
           # The source template is not a product workspace. Require explicit maintenance intent and registered ownership for starter/product paths.
           if p['base']['repo']['id']==1485461180:
