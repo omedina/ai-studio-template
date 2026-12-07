@@ -10,7 +10,7 @@ export function inScope(file, scope) {
 }
 export function safePath(file) {
   return !/(^|\/)(\.env($|\.)|\.git($|\/)|id_rsa|id_ed25519|credentials\.json|.*\.(pem|key|p12|pfx)$)/i.test(file)
-    && typeof file === "string" && file.length > 0 && !file.startsWith("/") && !file.startsWith("-") && !file.includes("\\") && !file.includes(":") && !/[\x00-\x1f]/.test(file) && !file.split("/").some(p=>p===".."||p===".");
+    && typeof file === "string" && file.length > 0 && !file.startsWith("/") && !file.startsWith("-") && !file.includes("\\") && !file.includes(":") && !Array.from(file).some(c=>c.charCodeAt(0)<32) && !file.split("/").some(p=>p===".."||p===".");
 }
 export function secretLike(text) {
   return /-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:gh[pousr]_|github_pat_|sk-(?:proj-)?|xox[baprs]-)[A-Za-z0-9_-]{20,}|AKIA[A-Z0-9]{16}|(?:api[_-]?key|password|secret|token)\s*[:=]\s*["'][A-Za-z0-9_+/=-]{24,}["']/i.test(text);
