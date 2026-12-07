@@ -91,3 +91,74 @@ test("remote registration is create-only and stale release cannot delete a new o
     assert.equal(git(b,"ls-remote","origin",ref).split(/\s/)[0],two);
   } finally {rmSync(root,{recursive:true,force:true});}
 });
+
+test("actual agent CLI starts, checkpoints, rejects stale owner, recovers and finishes", async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const { execFileSync } = await import("node:child_process");
+  const root=mkdtempSync(join(tmpdir(),"studio-cli-"));
+  const remote=join(root,"remote.git"), a=join(root,"a"), b=join(root,"b"), bin=join(root,"bin"), state=join(root,"api.json");
+  const origin="https://github.com/example/studio.git";
+  const cli=fileURLToPath(new URL("../agent-execution.mjs",import.meta.url));
+  const env={...process.env,PATH:bin+":"+process.env.PATH,STUDIO_TEST_STATE:state,GIT_CONFIG_COUNT:"1",GIT_CONFIG_KEY_0:"url."+remote+".insteadOf",GIT_CONFIG_VALUE_0:origin};
+  const run=(cwd,cmd,...args)=>execFileSync(cmd,args,{cwd,env,encoding:"utf8",stdio:["ignore","pipe","pipe"]}).trim();
+  const git=(cwd,...args)=>run(cwd,"git",...args);
+  const agent=(cwd,...args)=>run(cwd,process.execPath,cli,...args);
+  try {
+    mkdirSync(bin);mkdirSync(a);
+    writeFileSync(state,JSON.stringify({prs:[]}));
+    // GitHub API double; all Git operations and production CLI commands are real.
+    const gh=String.raw`#!/usr/bin/env node
+const fs=require("node:fs");
+const file=process.env.STUDIO_TEST_STATE;
+const db=JSON.parse(fs.readFileSync(file,"utf8"));
+const a=process.argv.slice(2);
+const out=x=>console.log(JSON.stringify(x));
+const val=k=>a[a.indexOf(k)+1];
+const save=()=>fs.writeFileSync(file,JSON.stringify(db));
+if(a[0]==="api"){
+ const path=a.at(-1);
+ if(path.includes("/pulls?")) out([db.prs.filter(p=>p.state==="open")]);
+ else if(path.includes("/files?")) out([[]]);
+ else if(path.includes("/pulls/")) out(db.prs.find(p=>p.number===Number(path.split("/").at(-1))));
+ else if(path.includes("/issues?")) out([[]]);
+ else if(path.includes("/issues/")) out({state:"open",title:"Fixture task"});
+ else process.exit(1);
+}else if(a[0]==="pr"&&a[1]==="create"){
+ const p={number:db.prs.length+1,state:"open",draft:true,merged:false,body:val("--body"),head:{ref:val("--head"),repo:{full_name:"example/studio"}}};
+ db.prs.push(p);save();out(p);
+}else if(a[0]==="pr"){
+ const p=db.prs.find(p=>p.number===Number(a[2]));
+ if(a[1]==="close") p.state="closed";
+ else if(a[1]==="ready") p.draft=false;
+ else if(a[1]!=="comment") process.exit(1);
+ save();
+}else process.exit(1);
+`;
+    writeFileSync(join(bin,"gh"),gh);chmodSync(join(bin,"gh"),0o755);
+    writeFileSync(join(bin,"pnpm"),"#!/bin/sh\nexit 0\n");chmodSync(join(bin,"pnpm"),0o755);
+    git(root,"init","--bare","--initial-branch=main",remote);
+    git(a,"init","--initial-branch=main");git(a,"config","user.name","Test");git(a,"config","user.email","test@example.invalid");
+    writeFileSync(join(a,"work.txt"),"baseline");git(a,"add","work.txt");git(a,"commit","-m","base");
+    git(a,"remote","add","origin",origin);git(a,"push","origin","main");
+    agent(a,"start","42","work.txt");
+    writeFileSync(join(a,"work.txt"),"durable");agent(a,"checkpoint","next increment");
+    const original=git(a,"rev-parse","HEAD");
+    writeFileSync(join(a,"work.txt"),"not published");
+    git(root,"clone",origin,b);git(b,"config","user.name","Test");git(b,"config","user.email","test@example.invalid");
+    assert.throws(()=>agent(b,"start","42","work.txt"));
+    agent(b,"start","--resume","1","--takeover");
+    assert.equal(readFileSync(join(b,"work.txt"),"utf8"),"durable");
+    assert.equal(git(b,"rev-parse","HEAD^"),original);
+    assert.throws(()=>agent(a,"checkpoint","stale worker"));
+    writeFileSync(join(b,"outside.txt"),"out of scope");
+    assert.throws(()=>agent(b,"checkpoint","bad scope"));
+    rmSync(join(b,"outside.txt"));
+    writeFileSync(join(b,"work.txt"),"finished");agent(b,"finish");
+    const db=JSON.parse(readFileSync(state,"utf8"));
+    assert.equal(db.prs[0].state,"closed");assert.equal(db.prs[1].draft,false);
+    assert.equal(git(b,"show","origin/main:work.txt"),"baseline");
+  } finally {rmSync(root,{recursive:true,force:true});}
+}, 30000);
