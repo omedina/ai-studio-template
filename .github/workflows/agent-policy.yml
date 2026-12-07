@@ -26,6 +26,13 @@ jobs:
               m=re.search(r'<!-- studio-task (\{[^\n]*\}) -->', x.get('body') or '')
               return json.loads(m.group(1)) if m else None
           m=meta(p)
+          # The source template is not a product workspace. Require explicit maintenance intent and registered ownership for starter/product paths.
+          if p['base']['repo']['id']==1485461180:
+              changed=json.loads(subprocess.check_output(['gh','api','--paginate','--slurp','repos/'+os.environ['REPO']+'/pulls/'+str(p['number'])+'/files?per_page=100']))
+              paths=[n for page in changed for f in page for n in [f['filename'],f.get('previous_filename')] if n]
+              product=any(f.startswith(('apps/web/','packages/core/')) or f=='docs/PRODUCT_TASTE.md' for f in paths)
+              if product:
+                  assert m and p['head']['ref'].startswith('agent/task/') and '<!-- studio-template-maintenance -->' in (p.get('body') or ''), 'Source template product paths require explicit template maintenance and registered task; create a separate product repository instead.'
           if not p['head']['ref'].startswith('agent/task/'):
               print('Legacy/non-task PR: manual review required')
               exit(0)
