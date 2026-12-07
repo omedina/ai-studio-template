@@ -24,7 +24,7 @@ const json=(...args)=>JSON.parse(gh(...args));
 const split=s=>s.split("\0").filter(Boolean);
 const fail=message=>{throw new Error(message);};
 function repo() {
-  const remote=git("remote","get-url","origin");
+  const remote=git("config","--get","remote.origin.url");
   const match=remote.match(/^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?$/);
   if(!match) fail("Expected a GitHub origin.");
   return match[1];
