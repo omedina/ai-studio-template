@@ -3,6 +3,7 @@ import {parseRecord,search,renderIndex,collect,verify,context} from "../memory.m
 import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import path from "node:path";
+import {fileURLToPath} from "node:url";
 const meta={id:"date-handling",scope:"product",title:"Date handling",status:"verified",verified_at:"2026-01-01",review_after:null,evidence:["AGENTS.md"],tags:["calendar"],related:[]};
 const record=(m=meta)=>parseRecord("<!-- memory "+JSON.stringify(m)+" -->\nCalendar dates differ from instants.",m.scope,m.id);
 describe("memory",()=>{
@@ -18,7 +19,7 @@ describe("memory",()=>{
  });
  it("produces stable indexes",()=>expect(renderIndex("product",[record()])).toContain("[Date handling](knowledge/date-handling.md)"));
  it("validates the actual repository and refuses missing mandatory context",()=>{
-  const root=process.cwd();
+  const root=fileURLToPath(new URL("../../",import.meta.url));
   const entries=collect(root);
   expect(()=>verify(root,entries)).not.toThrow();
   expect(context(root,entries,"recovery").candidates.some(e=>e.id==="durable-recovery")).toBe(true);

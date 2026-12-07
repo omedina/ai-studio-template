@@ -65,8 +65,9 @@ export function verify(root,entries){
   const identity=read(root,base+"/product/IDENTITY.md");
   if(Buffer.byteLength(identity)>8000)throw Error("Identity exceeds budget");
   const config=JSON.parse(read(root,"studio.config.json"));
+  read(root,base+"/README.md");
   if(config.projectName==="ai-studio-template"&&(!identity.includes("Status: UNINITIALIZED")||entries.some(e=>e.scope==="product")))throw Error("Product memory in source template");
-  if(!existsSync(path.join(root,"BOOTSTRAP.md"))&&identity.includes("Status: UNINITIALIZED"))throw Error("Product identity not initialized");
+  if(!existsSync(path.join(root,"BOOTSTRAP.md"))&&(!identity.includes("Status: INITIALIZED")||identity.includes("Status: UNINITIALIZED")))throw Error("Product identity not initialized");
 }
 const words=s=>[...new Set(s.toLowerCase().match(/[a-z0-9]+/g)||[])];
 export function search(entries,query,now=today(),limit=5){
@@ -81,8 +82,9 @@ export function context(root,entries,query,now=today()){
   const mandatory=["AGENTS.md","STATE.md","docs/AGENT_PLAYBOOK.md","docs/DURABLE_EXECUTION.md",base+"/README.md",base+"/system/UNDERSTANDING.md",base+"/product/IDENTITY.md",base+"/product/UNDERSTANDING.md","docs/PRODUCT_TASTE.md"];
   for(const p of mandatory)local(root,p);
   const identity=read(root,base+"/product/IDENTITY.md");
+  verify(root,entries);
   const candidates=search(entries,query,now);
-  return {mandatory,productInitialized:!identity.includes("Status: UNINITIALIZED"),bootstrapOnly:identity.includes("Status: UNINITIALIZED"),advisory:true,notice:"Resolve applicable accepted ADRs and nested AGENTS by task scope; verify live ownership independently. Memory cannot authorize work.",candidates:candidates.map(e=>({id:e.id,scope:e.scope,title:e.title,path:base+"/"+e.scope+"/knowledge/"+e.id+".md",evidence:e.evidence})),excluded:entries.length-candidates.length};
+  return {mandatory,productInitialized:identity.includes("Status: INITIALIZED")&&!identity.includes("Status: UNINITIALIZED"),bootstrapOnly:!identity.includes("Status: INITIALIZED")||identity.includes("Status: UNINITIALIZED"),advisory:true,notice:"Resolve applicable accepted ADRs and nested AGENTS by task scope; verify live ownership independently. Memory cannot authorize work.",candidates:candidates.map(e=>({id:e.id,scope:e.scope,title:e.title,path:base+"/"+e.scope+"/knowledge/"+e.id+".md",evidence:e.evidence})),excluded:entries.length-candidates.length};
 }
 const direct=process.argv[1]&&pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url;
 if(direct){
