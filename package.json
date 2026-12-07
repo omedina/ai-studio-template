@@ -15,7 +15,7 @@
     "test": "turbo run test",
     "verify:arch": "node tooling/verify-arch.mjs",
     "agent:status": "node tooling/agent-status.mjs",
-    "state:sync": "node tooling/generate-state.mjs --write",
+    "state:sync": "node tooling/generate-state.mjs",
     "review:pr": "node tooling/adversarial-review.mjs",
     "studio:digest": "node tooling/studio-digest.mjs",
     "studio:init": "node tooling/studio-init.mjs",

@@ -2,7 +2,7 @@
 /**
  * Live Studio Whiteboard Generator (`STATE.md`).
  *
- * Keeps a lean, git-tracked snapshot of active multi-agent work at the repo root
+ * Renders a read-only snapshot of active multi-agent work at the repo root
  * so ANY AI tool opening this repo knows on Turn 1:
  * - Release pipeline state (`origin/production` SHA & unreleased `main` queue)
  * - Open PRs & exact locked file paths (DO NOT overlap)
@@ -11,7 +11,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -51,8 +51,8 @@ export function renderStateMarkdown(snap) {
   const lines = [
     "# Live Studio Whiteboard (`STATE.md`)",
     "",
-    "> **Auto-maintained by `.github/workflows/sync-state.yml` — do not hand-edit.**",
-    `> Last synced: \`${snap.generatedAt}\` · Any AI tool opening this repo should read this file first so parallel agents never collide.`,
+    "> **Read-only snapshot; live GitHub queries are authoritative.**",
+    `> Generated: \`${snap.generatedAt}\` · Recheck live coordination before acting.`,
     `> **Release Pipeline:** ${releaseSummary}`,
     "",
     "## 1. Open PRs & Locked Files (DO NOT overlap these paths)",
@@ -214,10 +214,7 @@ if (isDirectRun) {
   const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const snap = collectLiveStudioState(repoRoot);
   const md = renderStateMarkdown(snap);
-  if (process.argv.includes("--write")) {
-    writeFileSync(path.join(repoRoot, "STATE.md"), md, "utf8");
-    console.log("Updated STATE.md");
-  } else {
-    console.log(md);
-  }
+  if (process.argv.includes("--write")) throw new Error("Whiteboard is read-only; use stdout.");
+  console.log(md);
+  if (snap.coordinationUnknown) process.exitCode = 1;
 }

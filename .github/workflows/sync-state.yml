@@ -16,14 +16,14 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
   issues: read
   pull-requests: read
 
 jobs:
   sync:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    name: Refresh STATE.md on main
+    name: Publish read-only studio snapshot
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -36,18 +36,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - name: Generate STATE.md
+      - name: Publish live snapshot to job summary
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node tooling/generate-state.mjs --write
-      - name: Commit STATE.md if changed
-        run: |
-          if git diff --quiet STATE.md; then
-            echo "STATE.md is already up to date."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add STATE.md
-          git commit -m "chore(state): refresh live studio whiteboard"
-          git push origin main
+        run: node tooling/generate-state.mjs >> "$GITHUB_STEP_SUMMARY"
