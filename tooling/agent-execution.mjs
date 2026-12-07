@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, lstatSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -51,7 +51,11 @@ function live(r,branch) {
   if(!p) fail("No active PR for this branch.");
   const m=metadata(p.body);
   if(!m||m.branch!==branch||issue(r,m.issue).state!=="open") fail("Task ownership is not active.");
-  if(all.some(x=>x.number!==p.number&&metadata(x.body)?.issue===m.issue)) fail("Duplicate active task ownership.");
+  for(const other of all.filter(x=>x.number!==p.number)) {
+    const om=metadata(other.body);
+    if(om?.issue===m.issue) fail("Duplicate active task ownership.");
+    if(overlap(m.scope,[...(om?.scope||[]),...listFiles(r,other.number)])) fail("Scope overlaps PR #"+other.number);
+  }
   return {p,m};
 }
 function publish(branch) {
@@ -68,7 +72,7 @@ function checkpoint(r,branch,note) {
   for(const file of files) {
     if(!inScope(file,m.scope)||!safePath(file)) fail("Out-of-scope or restricted file: "+file);
     let bytes;
-    try {bytes=readFileSync(file);} catch(e) {if(e.code==="ENOENT") continue;throw e;}
+    try {if(!lstatSync(file).isFile()) fail("Not a regular file: "+file);bytes=readFileSync(file);} catch(e) {if(e.code==="ENOENT") continue;throw e;}
     if(bytes.length>1024*1024||bytes.includes(0)||secretLike(bytes.toString("utf8"))) fail("Unsafe checkpoint content: "+file);
   }
   if(files.length) {
@@ -120,13 +124,44 @@ function start(r,args) {
   gh("pr","create","--repo",r,"--base","main","--head",branch,"--draft","--title","Task #"+n+": "+task.title,"--body",body);
   live(r,branch);
 }
+function recover(r,args) {
+  const n=Number(args[0]);
+  if(!Number.isSafeInteger(n)||args[1]!=="--takeover") fail("Usage: agent:start --resume PR --takeover (explicit ownership transfer)");
+  if(git("status","--porcelain")) fail("Recovery requires clean dedicated checkout.");
+  const old=json("api","repos/"+r+"/pulls/"+n);
+  const m=metadata(old.body);
+  if(!m||old.head.repo?.full_name!==r||m.branch!==old.head.ref||old.merged||issue(r,m.issue).state!=="open") fail("Invalid recovery source.");
+  const all=prs(r);
+  for(const other of all.filter(x=>x.number!==n)) {
+    const om=metadata(other.body);
+    if(om?.issue===m.issue||overlap(m.scope,[...(om?.scope||[]),...listFiles(r,other.number)])) fail("Another active owner or overlapping scope.");
+  }
+  git("fetch","origin",old.head.ref);
+  const sha=git("rev-parse","FETCH_HEAD");
+  const branch="agent/task/"+m.issue+"-"+randomUUID();
+  git("switch","-c",branch,sha);
+  git("commit","--allow-empty","-m","chore: recover task #"+m.issue+" from PR #"+n);
+  publish(branch);
+  if(old.state==="open") gh("pr","close",String(n),"--repo",r,"--comment","Ownership transferred to "+branch+". Retain branch for recovery.");
+  const body="Tracks #"+m.issue+"\n\nRecovered from PR #"+n+" at "+sha+". Read prior PR and checkpoints.\n\n<!-- studio-task "+JSON.stringify({...m,branch})+" -->";
+  gh("pr","create","--repo",r,"--base","main","--head",branch,"--draft","--title","Recover task #"+m.issue,"--body",body);
+  live(r,branch);
+}
 function main() {
   const [action,...args]=process.argv.slice(2);
   const r=repo();
-  if(action==="start") return start(r,args);
+  if(action==="start") return args[0]==="--resume"?recover(r,args.slice(1)):start(r,args);
   const branch=git("branch","--show-current");
   if(!/^agent\/task\/\d+-[a-f0-9-]+$/.test(branch)) fail("Not a registered task branch.");
-  if(action==="checkpoint") return checkpoint(r,branch,args.join(" ")||"continue task");
+  if(action==="checkpoint") {
+    if(args[0]!=="--watch") return checkpoint(r,branch,args.join(" ")||"continue task");
+    // Foreground process in an independent terminal; never claim it survives host termination.
+    const tick=()=>{try {checkpoint(r,branch,"periodic recovery checkpoint");} catch(e) {console.error("Checkpoint failed: "+e.message.split("\n")[0]);process.exitCode=1;}};
+    tick();
+    const timer=setInterval(tick,300000);
+    process.on("SIGINT",()=>{clearInterval(timer);});
+    return;
+  }
   if(action==="finish") {
     checkpoint(r,branch,"verify acceptance criteria");
     for(const command of ["lint","typecheck","verify:arch","test","build"]) {
