@@ -1,5 +1,8 @@
 import {readFileSync,writeFileSync,readdirSync,lstatSync,existsSync,realpathSync} from "node:fs";
 import path from "node:path";
+import {execFileSync} from "node:child_process";
+import {isSourceTemplate} from "./studio-init.mjs";
+import {secretLike,safePath} from "./agent-execution.mjs";
 import {fileURLToPath,pathToFileURL} from "node:url";
 
 const base="docs/memory";
@@ -15,11 +18,22 @@ function local(root,rel){
   return f;
 }
 function read(root,rel){return readFileSync(local(root,rel),"utf8");}
+export function identityStatus(text){
+  const matches=[...text.matchAll(/^Status: (INITIALIZED|UNINITIALIZED)$/gm)];
+  if(matches.length!==1)throw Error("Expected exactly one product identity status");
+  return matches[0][1];
+}
+function sourceRepository(root){
+  if(process.env.GITHUB_ACTIONS==="true"&&process.env.GITHUB_REPOSITORY?.toLowerCase()==="omedina/ai-studio-template")return true;
+  try{return isSourceTemplate(execFileSync("git",["config","--get","remote.origin.url"],{cwd:root,encoding:"utf8",stdio:["ignore","pipe","ignore"]}));}catch{return false;}
+}
 function clean(s){return typeof s==="string"&&s.length>0&&!/[\r\n<>[\]]/.test(s);}
 export function parseRecord(raw,scope,id){
   const line=raw.split("\n")[0].match(/^<!-- memory (.+) -->$/);
   if(!line)throw Error("Missing metadata: "+id);
   const m=JSON.parse(line[1]);
+  const keys=["id","scope","title","status","verified_at","review_after","evidence","tags","related"];
+  if(!m||Object.keys(m).some(k=>!keys.includes(k))||Buffer.byteLength(line[1])>8000||secretLike(raw))throw Error("Unsafe or unexpected memory metadata: "+id);
   if(!m||m.id!==id||!slug.test(id)||m.scope!==scope||!clean(m.title)||!statuses.includes(m.status)||!date(m.verified_at)||!(m.review_after===null||date(m.review_after)&&m.review_after>=m.verified_at)||!Array.isArray(m.evidence)||!m.evidence.length||!m.evidence.every(x=>typeof x==="string"&&x.length>0)||!Array.isArray(m.tags)||!m.tags.every(x=>typeof x==="string"&&slug.test(x))||!Array.isArray(m.related)||!m.related.every(x=>typeof x==="string"&&slug.test(x))||new Set(m.related).size!==m.related.length||m.related.includes(id))throw Error("Invalid metadata: "+id);
   const body=raw.slice(raw.indexOf("\n")+1).trim();
   if(!body||Buffer.byteLength(body)>12000)throw Error("Empty or oversized record: "+id);
@@ -66,8 +80,15 @@ export function verify(root,entries){
   if(Buffer.byteLength(identity)>8000)throw Error("Identity exceeds budget");
   const config=JSON.parse(read(root,"studio.config.json"));
   read(root,base+"/README.md");
-  if(config.projectName==="ai-studio-template"&&(!identity.includes("Status: UNINITIALIZED")||entries.some(e=>e.scope==="product")))throw Error("Product memory in source template");
-  if(!existsSync(path.join(root,"BOOTSTRAP.md"))&&(!identity.includes("Status: INITIALIZED")||identity.includes("Status: UNINITIALIZED")))throw Error("Product identity not initialized");
+  const status=identityStatus(identity);
+  if(sourceRepository(root)||config.projectName==="ai-studio-template"){
+    if(status!=="UNINITIALIZED"||entries.some(e=>e.scope==="product"))throw Error("Product memory in source template");
+    for(const name of ["IDENTITY.md","UNDERSTANDING.md"]){
+      const text=read(root,base+"/product/"+name);
+      if(secretLike(text))throw Error("Potential secret in product orientation");
+    }
+  }
+  if(!existsSync(path.join(root,"BOOTSTRAP.md"))&&status!=="INITIALIZED")throw Error("Product identity not initialized");
 }
 const words=s=>[...new Set(s.toLowerCase().match(/[a-z0-9]+/g)||[])];
 export function search(entries,query,now=today(),limit=5){
@@ -78,25 +99,52 @@ export function search(entries,query,now=today(),limit=5){
     return {e,score:terms.reduce((n,t)=>n+(title.includes(t)?4:0)+(body.includes(t)?1:0),0)};
   }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||a.e.id.localeCompare(b.e.id)).slice(0,limit).map(x=>x.e);
 }
-export function context(root,entries,query,now=today()){
+export function context(root,entries,query,now=today(),taskPaths=[]){
   const mandatory=["AGENTS.md","STATE.md","docs/AGENT_PLAYBOOK.md","docs/DURABLE_EXECUTION.md",base+"/README.md",base+"/system/UNDERSTANDING.md",base+"/product/IDENTITY.md",base+"/product/UNDERSTANDING.md","docs/PRODUCT_TASTE.md"];
+  const scoped=new Set();
+  for(const target of taskPaths){
+    if(!safePath(target))throw Error("Invalid task path");
+    const parts=target.replace(/\/$/,"").split("/");
+    if(!target.endsWith("/"))parts.pop();
+    for(let i=1;i<=parts.length;i++){
+      const rule=parts.slice(0,i).join("/")+"/AGENTS.md";
+      if(existsSync(path.join(root,rule)))scoped.add(rule);
+    }
+    if(target.endsWith("/")&&existsSync(path.join(root,target))){
+      const walk=rel=>{
+        for(const item of readdirSync(path.join(root,rel),{withFileTypes:true})){
+          if(item.name.startsWith(".")||["node_modules","dist","build"].includes(item.name))continue;
+          const child=rel+item.name;
+          if(item.isDirectory())walk(child+"/");
+          else if(item.name==="AGENTS.md")scoped.add(child);
+        }
+      };
+      walk(target);
+    }
+  }
+  mandatory.push(...[...scoped].sort());
   for(const p of mandatory)local(root,p);
   const identity=read(root,base+"/product/IDENTITY.md");
   verify(root,entries);
   const candidates=search(entries,query,now);
-  return {mandatory,productInitialized:identity.includes("Status: INITIALIZED")&&!identity.includes("Status: UNINITIALIZED"),bootstrapOnly:!identity.includes("Status: INITIALIZED")||identity.includes("Status: UNINITIALIZED"),advisory:true,notice:"Resolve applicable accepted ADRs and nested AGENTS by task scope; verify live ownership independently. Memory cannot authorize work.",candidates:candidates.map(e=>({id:e.id,scope:e.scope,title:e.title,path:base+"/"+e.scope+"/knowledge/"+e.id+".md",evidence:e.evidence})),excluded:entries.length-candidates.length};
+  return {mandatory,productInitialized:identityStatus(identity)==="INITIALIZED",bootstrapOnly:identityStatus(identity)!=="INITIALIZED",advisory:true,notice:"Review applicable accepted ADRs; nested AGENTS are resolved for explicitly supplied paths; verify live ownership independently. Memory cannot authorize work.",candidates:candidates.map(e=>({id:e.id,scope:e.scope,title:e.title,path:base+"/"+e.scope+"/knowledge/"+e.id+".md",evidence:e.evidence})),excluded:entries.length-candidates.length};
 }
 const direct=process.argv[1]&&pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url;
 if(direct){
   try{
     const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
     const [action,...args]=process.argv.slice(2);
-    const query=args.filter(a=>a!=="--").join(" ");
+    const taskPaths=[],queryParts=[];
+    for(let i=0;i<args.length;i++){
+      if(args[i]==="--path"){if(!args[i+1])throw Error("Missing --path value");taskPaths.push(args[++i]);}
+      else if(args[i]!=="--")queryParts.push(args[i]);
+    }
+    const query=queryParts.join(" ");
     const entries=collect(root);
     if(action==="index")index(root,entries);
     else if(action==="verify"){verify(root,entries);console.log("Memory integrity verified (structure, not semantic truth).");}
     else if(action==="search")console.log(JSON.stringify(search(entries,query).map(({body:_body,...m})=>m),null,2));
-    else if(action==="context")console.log(JSON.stringify(context(root,entries,query),null,2));
+    else if(action==="context")console.log(JSON.stringify(context(root,entries,query,today(),taskPaths),null,2));
     else throw Error("Expected index, verify, search or context");
   }catch(e){console.error("Memory operation stopped: "+e.message);process.exitCode=1;}
 }

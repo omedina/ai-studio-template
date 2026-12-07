@@ -77,7 +77,16 @@ function scanTreeEntry(sha,file) {
   if(size>1024*1024) fail("Oversize blob: "+file);
   validateBlob(match[1],execFileSync("git",["cat-file","blob",match[3]],{maxBuffer:2*1024*1024}),file);
 }
-function checkpoint(r,branch,note) {
+export function discoveryMessage(raw){
+  const d=JSON.parse(raw);
+  const required=["conclusion","evidence","next"];
+  const optional=["failedApproach","uncertainty"];
+  if(!d||typeof d!=="object"||Array.isArray(d)||Object.keys(d).some(k=>![...required,...optional].includes(k))||required.some(k=>typeof d[k]!=="string"||!d[k].trim())||optional.some(k=>d[k]!==undefined&&typeof d[k]!=="string"))fail("Invalid discovery: conclusion, evidence and next are required strings");
+  const normalized=JSON.stringify(d);
+  if(Buffer.byteLength(normalized)>4000||secretLike(normalized))fail("Unsafe discovery note");
+  return "studio-discovery: "+normalized;
+}
+function checkpoint(r,branch,note,discovery=false) {
   if(secretLike(note)) fail("Potential secret in checkpoint note.");
   const {p,m}=live(r,branch);
   if(!p.draft) fail("Return PR to draft before modifying work.");
@@ -100,6 +109,7 @@ function checkpoint(r,branch,note) {
     }
     if(git("diff","--cached","--name-only")) git("commit","-m","checkpoint: "+note);
   }
+  if(discovery)git("commit","--allow-empty","-m",note);
   // Inspect unpublished commits as well; do not assume all commits came from this command.
   const remote=git("ls-remote","origin","refs/heads/"+branch).split(/\s/)[0];
   if(!remote) fail("Remote branch missing.");
@@ -200,6 +210,7 @@ function main() {
   const branch=git("branch","--show-current");
   if(!/^agent\/task\/\d+-[a-f0-9-]+$/.test(branch)) fail("Not a registered task branch.");
   if(action==="checkpoint") {
+    if(args[0]==="--discovery")return checkpoint(r,branch,discoveryMessage(args.slice(1).join(" ")),true);
     if(args[0]!=="--watch") return checkpoint(r,branch,args.join(" ")||"continue task");
     // Foreground process in an independent terminal; never claim it survives host termination.
     const tick=()=>{try {checkpoint(r,branch,"periodic recovery checkpoint");} catch(e) {console.error("Checkpoint failed: "+e.message.split("\n")[0]);process.exitCode=1;}};

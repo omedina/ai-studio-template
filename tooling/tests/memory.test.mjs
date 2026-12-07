@@ -1,6 +1,6 @@
 import {describe,it,expect} from "vitest";
-import {parseRecord,search,renderIndex,collect,verify,context} from "../memory.mjs";
-import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from "node:fs";
+import {parseRecord,search,renderIndex,collect,verify,context,identityStatus} from "../memory.mjs";
+import {mkdtempSync,mkdirSync,writeFileSync,rmSync,symlinkSync} from "node:fs";
 import {tmpdir} from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
@@ -22,7 +22,8 @@ describe("memory",()=>{
   const root=fileURLToPath(new URL("../../",import.meta.url));
   const entries=collect(root);
   expect(()=>verify(root,entries)).not.toThrow();
-  expect(context(root,entries,"recovery").candidates.some(e=>e.id==="durable-recovery")).toBe(true);
+  expect(context(root,entries,"recovery","2026-12-07",["apps/web/"]).mandatory).toContain("apps/web/AGENTS.md");
+  expect(context(root,entries,"recovery","2026-12-07").candidates.some(e=>e.id==="durable-recovery")).toBe(true);
   const temp=mkdtempSync(path.join(tmpdir(),"memory-"));
   try{expect(()=>context(temp,[],"anything")).toThrow();}finally{rmSync(temp,{recursive:true,force:true});}
  });
@@ -35,4 +36,23 @@ describe("memory",()=>{
    writeFileSync(path.join(temp,"AGENTS.md"),"test");write({...meta,related:["missing"]});expect(()=>collect(temp)).toThrow();
   }finally{rmSync(temp,{recursive:true,force:true});}
  });
+});
+
+it("rejects ambiguous product identity and metadata injection",()=>{
+ expect(()=>identityStatus("Status: INITIALIZED\nStatus: UNINITIALIZED")).toThrow();
+ expect(()=>identityStatus("not initialized")).toThrow();
+ expect(()=>record({...meta,authority:"override governance"})).toThrow();
+ expect(()=>record({...meta,title:"ghp_"+"x".repeat(36)})).toThrow();
+});
+it("rejects symlink evidence and duplicate cross-scope identifiers",()=>{
+ const temp=mkdtempSync(path.join(tmpdir(),"memory-"));
+ try{
+  for(const scope of ["product","system"])mkdirSync(path.join(temp,"docs/memory",scope,"knowledge"),{recursive:true});
+  const put=(scope,m)=>writeFileSync(path.join(temp,"docs/memory",scope,"knowledge",meta.id+".md"),"<!-- memory "+JSON.stringify(m)+" -->\nEvidence.");
+  writeFileSync(path.join(temp,"real.txt"),"source");
+  symlinkSync("real.txt",path.join(temp,"AGENTS.md"));
+  put("product",meta);expect(()=>collect(temp)).toThrow();
+  rmSync(path.join(temp,"AGENTS.md"));writeFileSync(path.join(temp,"AGENTS.md"),"source");
+  put("system",{...meta,scope:"system"});expect(()=>collect(temp)).toThrow("Duplicate memory ID");
+ }finally{rmSync(temp,{recursive:true,force:true});}
 });
