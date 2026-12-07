@@ -1,11 +1,11 @@
 # Live Studio Whiteboard (`STATE.md`)
 
 > **Auto-maintained by `.github/workflows/sync-state.yml` — do not hand-edit.**
-> Last synced: `2026-12-07T03:09:07.254Z` · Any AI tool opening this repo should read this file first so parallel agents never collide.
+> Last synced: `2026-12-07T03:09:22.977Z` · Any AI tool opening this repo should read this file first so parallel agents never collide.
 > **Release Pipeline:** production `10d0752` · in sync with `main`
 
 ## 1. Open PRs & Locked Files (DO NOT overlap these paths)
-- **PR #3** (`agent/chatgpt/2-durable-execution`): Durable agent execution and recovery — locked: `.github/workflows/agent-policy.yml`, `.github/workflows/sync-state.yml`, `AGENTS.md`, `docs/AGENT_PLAYBOOK.md`, `docs/DURABLE_EXECUTION.md`, `docs/adr/0090-durable-agent-execution.md`, `package.json`, `tooling/agent-execution.mjs` (+4 more)
+- **PR #3** (`agent/chatgpt/2-durable-execution`): Durable agent execution and recovery — locked: `.github/workflows/agent-policy.yml`, `.github/workflows/sync-state.yml`, `AGENTS.md`, `docs/AGENT_PLAYBOOK.md`, `docs/DURABLE_EXECUTION.md`, `docs/EXPERIMENTS.md`, `docs/adr/0090-durable-agent-execution.md`, `package.json` (+5 more)
 - **PR #1** (`docs/vercel-mcp-bootstrap`): docs: initialize connectors in Phase 0 and automate Vercel setup via plugin/MCP — locked: `BOOTSTRAP.md`, `docs/INTEGRATIONS.md`
 
 ## 2. Active Claimed Issues (`agent:claimed`)
