@@ -66,10 +66,14 @@ it("generated instance operates independently, retains product knowledge, and re
  const cli=(...args)=>execFileSync(process.execPath,["tooling/memory.mjs",...args],{cwd:root,env,encoding:"utf8",stdio:"pipe"});
  const write=(rel,text)=>writeFileSync(path.join(root,rel),text);
  try{
-  for(const rel of ["docs","tooling","AGENTS.md","STATE.md","BOOTSTRAP.md","studio.config.json","apps/web/AGENTS.md"]){
+  for(const rel of ["docs","tooling","AGENTS.md","STATE.md","studio.config.json","apps/web/AGENTS.md"]){
    mkdirSync(path.dirname(path.join(root,rel)),{recursive:true});
    cpSync(path.join(source,rel),path.join(root,rel),{recursive:true,filter:p=>!p.includes("node_modules")});
   }
+  write("BOOTSTRAP.md","# Fixture bootstrap\n");
+  write("docs/memory/product/IDENTITY.md","# Product identity\n\nStatus: UNINITIALIZED\n");
+  rmSync(path.join(root,"docs/memory/product/knowledge"),{recursive:true,force:true});
+  write("docs/memory/product/INDEX.md",renderIndex("product",[]));
   git("init","--initial-branch=main");git("remote","add","origin","https://github.com/example/fixture.git");
   expect(JSON.parse(cli("context","recovery")).bootstrapOnly).toBe(true);
   const config=JSON.parse(readFileSync(path.join(root,"studio.config.json"),"utf8"));

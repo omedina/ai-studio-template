@@ -60,3 +60,7 @@
 ### 13. Protected main requires read-only operational telemetry
 - On December 7, 2026, ruleset 28923297 became active with required PRs and no bypass. Prior whiteboard workflow contained a direct git push to main. The incompatibility follows from the configured policy; a rejected push has not yet been independently observed here.
 - Proposed ratchet (PR #15): static STATE.md entry point, live CLI/connector coordination, read-only Actions job summaries. Avoid recurring telemetry PRs and broad bypass.
+
+### 14. Green checks must execute candidate code; merge is not delivery
+- PR #15 passed its whiteboard check while checkout was hard-coded to main. Post-merge runs 47793383917 and 47793412206 failed with coordination unknown and suppressed underlying errors. Main CI 47793383866 passed. Issue #14 was closed prematurely and reopened.
+- Proposed correction in PR #17: explicit candidate checkout with SHA assertion, shared paginated REST collector with operation-level sanitized errors, explicit tests for collection failure and exact merged-push delivery acceptance. REST is a design choice; the original failing GraphQL query could not be isolated from suppressed logs. Do not claim the new collector works until live workflow evidence passes.
