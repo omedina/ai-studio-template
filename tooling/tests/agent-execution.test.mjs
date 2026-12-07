@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { inScope, safePath, secretLike, validateBlob } from "../agent-execution.mjs";
+import { inScope, safePath, secretLike, validateBlob, registrationLeaseArgs } from "../agent-execution.mjs";
 
 test("exact files and directory prefixes do not overmatch siblings", () => {
   assert.equal(inScope("apps/web/a.ts",["apps/web/"]),true);
@@ -60,5 +60,34 @@ test("a replacement checkout recovers only published bytes after worker interrup
     assert.equal(readFileSync(join(replacement,"work.txt"),"utf8"),"published increment");
     assert.equal(git(replacement,"rev-parse","origin/main"),base);
     assert.equal(git(replacement,"rev-parse","origin/agent/task/1-original"),checkpoint);
+  } finally {rmSync(root,{recursive:true,force:true});}
+});
+
+test("remote registration is create-only and stale release cannot delete a new owner", async () => {
+  const { mkdtempSync, mkdirSync, rmSync }=await import("node:fs");
+  const { tmpdir }=await import("node:os");
+  const { join }=await import("node:path");
+  const { execFileSync }=await import("node:child_process");
+  const root=mkdtempSync(join(tmpdir(),"studio-lock-"));
+  const remote=join(root,"remote.git"), a=join(root,"a"), b=join(root,"b");
+  const git=(cwd,...args)=>execFileSync("git",args,{cwd,encoding:"utf8",stdio:["ignore","pipe","pipe"]}).trim();
+  const ref="refs/heads/studio/registration-lock";
+  try {
+    git(root,"init","--bare","--initial-branch=main",remote);
+    mkdirSync(a);git(a,"init","--initial-branch=main");
+    git(a,"config","user.name","Test");git(a,"config","user.email","test@example.invalid");
+    git(a,"commit","--allow-empty","-m","baseline");
+    git(a,"remote","add","origin",remote);git(a,"push","origin","main");
+    git(root,"clone",remote,b);
+    git(b,"config","user.name","Test");git(b,"config","user.email","test@example.invalid");
+    const tree=git(a,"rev-parse","HEAD^{tree}");
+    const one=git(a,"commit-tree",tree,"-p","HEAD","-m","owner one");
+    const two=git(b,"commit-tree",tree,"-p","HEAD","-m","owner two");
+    git(a,...registrationLeaseArgs(one));
+    assert.throws(()=>git(b,...registrationLeaseArgs(two)));
+    git(a,"push","--force-with-lease="+ref+":"+one,"origin",":"+ref);
+    git(b,...registrationLeaseArgs(two));
+    assert.throws(()=>git(a,"push","--force-with-lease="+ref+":"+one,"origin",":"+ref));
+    assert.equal(git(b,"ls-remote","origin",ref).split(/\s/)[0],two);
   } finally {rmSync(root,{recursive:true,force:true});}
 });
