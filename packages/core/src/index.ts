@@ -1,1 +1,22 @@
 export { buildHealthPayload, type HealthPayload } from "./health";
+export {
+  MAX_ENTRY_LENGTH,
+  buildMonthGrid,
+  findEntry,
+  formatFullDate,
+  formatMonthDay,
+  formatMonthTitle,
+  isFutureDate,
+  isValidDateKey,
+  monthOf,
+  parseStoredJournal,
+  readJournalEntries,
+  saveDay,
+  shiftMonth,
+  toDateKey,
+  weekdayName,
+  type CalendarDay,
+  type JournalEntry,
+  type MonthCursor,
+  type SaveDayResult,
+} from "./journal";
