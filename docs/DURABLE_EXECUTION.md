@@ -1,0 +1,25 @@
+# Durable execution protocol
+
+Before changing files, read the live radar, issue acceptance criteria and scope. Use a dedicated clean checkout, Node 22, Git and authenticated gh with write access to the same GitHub origin.
+
+    pnpm agent:start 42 apps/web/app/labs/03-personal-letter/
+    pnpm agent:checkpoint "Narrative implemented; next: mobile verification"
+    pnpm agent:finish
+
+Directory scopes end in a slash. File scopes are exact. Each parallel child gets its own issue and checkout. Never start a second worker on the same branch. Register parent/child dependencies on issues before delegation. Checkpoint before tests, delegation and after each meaningful edit. Checkpoint commits may fail build; never merge them as a draft. Keep notes free of private information.
+
+For an independently supervised dedicated checkout, run pnpm agent:checkpoint --watch in another terminal. Stop it before finish. Do not use concurrent Git writers or assume this process survives cloud host termination. The five-minute interval is a target, not a guarantee. If unavailable, use cooperative increments; if remote writes are unavailable, do not implement valuable work.
+
+Recover with a clean checkout: pnpm agent:start --resume 123 --takeover (123 is the old PR number). Confirm previous worker is stopped or explicitly revoked first. The new branch starts from the old published SHA; old PR closes, old branch remains. Review old PR comments and issue, then inspect diff and continue. If any step fails, inspect remote branches and PRs before retrying; never discard an orphan checkpoint. Closed PRs are not eligible for merge. Do not reopen superseded PRs.
+
+The CLI checks declared scope, common secret patterns, regular text files and sizes, and verifies remote SHA after push. This is not comprehensive secret scanning. Public repositories must never receive private data. Binary assets require separately reviewed publication. Enable GitHub secret push protection where available. Do not place secrets in checkpoint notes or issues.
+
+Connector-only agents must implement equivalent operations with GitHub tools (issue, branch, draft PR, incremental commits, scope, recovery notes). If connector cannot perform a required operation, stop or request a supported environment. Do not claim verified tests without execution.
+
+## Enforcement and limitations
+
+Require normal CI and independent review. Configure main rulesets to require pull requests and the durable ownership check, disable force pushes, and restrict bypass. Existing whiteboard bot direct writes need an explicit narrow exception or migration to PRs. Until rulesets are verified, ownership checks are advisory against direct bypass. Concurrent starts can race; live checks reject overlapping registered owners, but this is not an atomic distributed lock. Takeover must be explicitly coordinated; never merge while a transfer is in progress. No automatic stale takeover in v1. A PR's last published SHA and checkpoint comment distinguish persisted from reported work; CI distinguishes verified work.
+
+## Acceptance
+
+Run pnpm agent:test, lint, typecheck, verify:arch, test, build; then perform a two-checkout interruption exercise on a disposable repository. Confirm a fresh worker resumes from the remote checkpoint, old PR is closed, unpublished bytes are not represented as durable, overlapping work is refused, and production is unchanged. Cross-provider validation and branch ruleset configuration are rollout gates.
