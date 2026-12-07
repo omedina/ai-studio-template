@@ -14,7 +14,7 @@ export function createRestReader(cwd, run=execFileSync){
    return data.flat();
   }catch(e){
    const status=String(e.stderr||"").match(/\bHTTP (\d{3})\b/)?.[1];
-   throw Error("REST "+endpoint.split("?")[0]+" failed"+(status?" (HTTP "+status+")":""));
+   throw Error("REST "+endpoint.split("?")[0]+" failed"+(status?" (HTTP "+status+")":""), {cause: e});
   }
  };
 }
