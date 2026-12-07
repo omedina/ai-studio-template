@@ -14,6 +14,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRestReader, collectCoordination } from "./coordination.mjs";
 
 /**
  * @typedef {{
@@ -142,47 +143,10 @@ export function collectLiveStudioState(repoRoot) {
         .slice(0, 8)
     : [];
 
-  const prsJson = runCmd(
-    "gh",
-    ["pr", "list", "--state", "open", "--limit", "1000", "--json", "number,title,headRefName,files,body,headRefOid,isDraft,commits"],
-    repoRoot,
-  );
-  const openPrs = prsJson
-    ? JSON.parse(prsJson).map((pr) => ({
-        number: pr.number,
-        checkpointAt: pr.commits?.find(c => c.oid === pr.headRefOid)?.committedDate,
-        task: JSON.parse(pr.body?.match(/<!-- studio-task (\{[^\n]*\}) -->/)?.[1] || "{}").issue,
-        draft: pr.isDraft,
-        title: pr.title,
-        branch: pr.headRefName + " @ " + pr.headRefOid + (pr.isDraft ? " (draft)" : ""),
-        files: [...(pr.files ?? []).map((f) => f.path), ...((pr.body||"").match(/<!-- studio-task (\{[^\n]*\}) -->/) ? JSON.parse(pr.body.match(/<!-- studio-task (\{[^\n]*\}) -->/)[1]).scope : [])],
-      }))
-    : [];
-
-  const claimedJson = runCmd(
-    "gh",
-    ["issue", "list", "--label", "agent:claimed", "--state", "open", "--limit", "1000", "--json", "number,title,comments"],
-    repoRoot,
-  );
-  const claimedIssues = claimedJson
-    ? JSON.parse(claimedJson).map((i) => {
-        const last = i.comments?.[i.comments.length - 1]?.body ?? "";
-        return {
-          number: i.number,
-          title: i.title,
-          lease: last.split("\n")[0]?.slice(0, 120) ?? "",
-        };
-      })
-    : [];
-
-  const readyJson = runCmd(
-    "gh",
-    ["issue", "list", "--label", "agent:ready", "--state", "open", "--limit", "1000", "--json", "number,title"],
-    repoRoot,
-  );
-  const readyIssues = readyJson
-    ? JSON.parse(readyJson).map((i) => ({ number: i.number, title: i.title }))
-    : [];
+  let coordination;
+  try { coordination = collectCoordination(createRestReader(repoRoot)); }
+  catch { coordination = {openPrs:[],claimedIssues:[],readyIssues:[],coordinationUnknown:true,errors:["Repository identity unavailable"]}; }
+  for (const error of coordination.errors) console.error("Coordination: "+error);
 
   const productionSha = runCmd("git", ["rev-parse", "--short", `origin/${prodBranch}`], repoRoot) || null;
   const unreleasedRaw = productionSha
@@ -196,13 +160,10 @@ export function collectLiveStudioState(repoRoot) {
 
   return {
     generatedAt: new Date().toISOString(),
-    coordinationUnknown: !prsJson || !claimedJson || !readyJson,
+    ...coordination,
     releaseUnknown: !productionSha,
     productionSha,
     unreleasedCount,
-    openPrs,
-    claimedIssues,
-    readyIssues,
     recentCommits,
   };
 }
