@@ -18,7 +18,7 @@ export function secretLike(text) {
 function run(cmd,args) {
   return execFileSync(cmd,args,{encoding:"utf8",stdio:["ignore","pipe","pipe"],maxBuffer:32*1024*1024}).trimEnd();
 }
-const git=(...args)=>run("git",args);
+const git=(...args)=>run("git",["--literal-pathspecs",...args]);
 const gh=(...args)=>run("gh",args);
 const json=(...args)=>JSON.parse(gh(...args));
 const split=s=>s.split("\0").filter(Boolean);
@@ -83,7 +83,7 @@ function checkpoint(r,branch,note) {
   if(!p.draft) fail("Return PR to draft before modifying work.");
   if(git("branch","--show-current")!==branch) fail("Checkout changed during execution.");
   if(git("ls-files","-u")) fail("Unmerged paths.");
-  const files=[...new Set([...split(git("diff","--no-renames","--name-only","-z","HEAD")), ...split(git("ls-files","--others","--exclude-standard","-z"))])];
+  const files=[...new Set([...split(git("diff","--no-renames","--name-only","-z","HEAD")), ...split(git("diff","--cached","--no-renames","--name-only","-z")), ...split(git("ls-files","--others","--exclude-standard","-z"))])];
   for(const file of files) {
     if(!inScope(file,m.scope)||!safePath(file)) fail("Out-of-scope or restricted file: "+file);
     let bytes;
@@ -98,7 +98,7 @@ function checkpoint(r,branch,note) {
       if(!inScope(file,m.scope)||!safePath(file)) fail("Unsafe staged path: "+file);
       validateBlob(git("ls-files","--stage","--",file).split(" ")[0],bytes,file);
     }
-    git("commit","-m","checkpoint: "+note);
+    if(git("diff","--cached","--name-only")) git("commit","-m","checkpoint: "+note);
   }
   // Inspect unpublished commits as well; do not assume all commits came from this command.
   const remote=git("ls-remote","origin","refs/heads/"+branch).split(/\s/)[0];
