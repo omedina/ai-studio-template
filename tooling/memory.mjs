@@ -95,7 +95,7 @@ if(direct){
     const entries=collect(root);
     if(action==="index")index(root,entries);
     else if(action==="verify"){verify(root,entries);console.log("Memory integrity verified (structure, not semantic truth).");}
-    else if(action==="search")console.log(JSON.stringify(search(entries,query).map(({body,...m})=>m),null,2));
+    else if(action==="search")console.log(JSON.stringify(search(entries,query).map(({body:_body,...m})=>m),null,2));
     else if(action==="context")console.log(JSON.stringify(context(root,entries,query),null,2));
     else throw Error("Expected index, verify, search or context");
   }catch(e){console.error("Memory operation stopped: "+e.message);process.exitCode=1;}
