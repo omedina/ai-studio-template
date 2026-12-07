@@ -1,0 +1,4 @@
+<!-- memory {"id":"merge-readiness","scope":"system","title":"Ready-state transition requires fresh ownership verification","status":"verified","verified_at":"2026-12-07","review_after":null,"evidence":["docs/EXPERIMENTS.md","docs/DURABLE_EXECUTION.md","https://github.com/omedina/ai-studio-template/actions/runs/47790722692","https://github.com/omedina/ai-studio-template/actions/runs/47790732677"],"tags":["github","merge","ownership","ci","review"],"related":["durable-recovery"]} -->
+# Ready-state transition requires fresh ownership verification
+
+A prior draft-era ownership success did not cover the ready-for-review transition of PR #11. Merging before the new run finished caused a stale live-state assertion. Recheck the latest transition, head and PR-associated workflow runs before merging. Consult the durable execution protocol. A cooperative preflight cannot replace required server-side checks.

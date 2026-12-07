@@ -52,3 +52,7 @@
 ### 11. Template identity is a hard project boundary
 - Blind product trial PR #7 targeted the canonical template, changed 11 files including app and product taste, and used an unregistered Cursor branch. The source instructions did not explicitly distinguish provisioning from implementation, and legacy PR policy passed unregistered branches.
 - Ratchet: verify actual repository identity before writes; stop if separate provisioning is unavailable. Initializer refuses the canonical source origin. Source-template product-path PRs require registered ownership and explicit template maintenance intent (`<!-- studio-template-maintenance -->`), only when founder specifically requests template maintenance. The marker is an intent declaration, not authentication; rulesets and independent review remain necessary. Never treat a passing advisory check as branch protection.
+
+### 12. Ready-for-review invalidates prior ownership verification
+- PR #11 was marked ready and merged before its fresh ownership run 47790722692 evaluated live state. The open-state assertion failed after merge; main CI 47790732677 and all 9 execution tests passed. The failure is a sequencing defect, not evidence of a broken build.
+- Ratchet proposed in PR #13: require fresh ready-state ownership verification and latest successful runs, use expected head SHA, explicitly identify stale closed events, and regress pending/old/wrong-PR checks. Server-side enforcement remains outstanding. Do not treat a closed-event notice as authorization.

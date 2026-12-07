@@ -28,7 +28,8 @@
     "memory:context": "node tooling/memory.mjs context",
     "memory:search": "node tooling/memory.mjs search",
     "memory:index": "node tooling/memory.mjs index",
-    "memory:verify": "node tooling/memory.mjs verify"
+    "memory:verify": "node tooling/memory.mjs verify",
+    "merge:verify": "node tooling/merge-readiness.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
