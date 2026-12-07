@@ -18,9 +18,11 @@ import { fileURLToPath } from "node:url";
 /**
  * @typedef {{
  *   generatedAt: string;
+ *   coordinationUnknown?: boolean;
+ *   releaseUnknown?: boolean;
  *   productionSha?: string | null;
  *   unreleasedCount?: number;
- *   openPrs: Array<{ number: number; title: string; branch: string; files: string[] }>;
+ *   openPrs: Array<{ number: number; title: string; branch: string; files: string[]; checkpointAt?: string; task?: number; draft?: boolean }>;
  *   claimedIssues: Array<{ number: number; title: string; lease: string }>;
  *   readyIssues: Array<{ number: number; title: string }>;
  *   recentCommits: string[];
@@ -32,11 +34,17 @@ import { fileURLToPath } from "node:url";
  * @param {StudioStateSnapshot} snap
  * @returns {string}
  */
+export function checkpointStatus(at, now, draft = true) {
+  const minutes = Math.floor((Date.parse(now) - Date.parse(at)) / 60000);
+  if (!Number.isFinite(minutes) || minutes < 0) return "checkpoint age unknown";
+  return `${minutes}m since head commit${draft && minutes >= 30 ? " — stale candidate; verify owner before takeover" : ""}`;
+}
+
 export function renderStateMarkdown(snap) {
   const prodLabel = snap.productionSha ? `\`${snap.productionSha}\`` : "not initialized";
   const unreleased = snap.unreleasedCount ?? 0;
   const releaseSummary =
-    unreleased > 0
+    !snap.productionSha || snap.releaseUnknown ? "UNKNOWN — cannot verify release pointers" : unreleased > 0
       ? `production ${prodLabel} · **${unreleased} unreleased commit(s) on \`main\`** (run *Release to Production* workflow to ship)`
       : `production ${prodLabel} · in sync with \`main\``;
 
@@ -50,20 +58,24 @@ export function renderStateMarkdown(snap) {
     "## 1. Open PRs & Locked Files (DO NOT overlap these paths)",
   ];
 
-  if (snap.openPrs.length === 0) {
-    lines.push("- None — all surfaces are open.");
+  if (snap.coordinationUnknown) {
+    lines.push("- UNKNOWN — coordination query failed. Do not start work.");
+  } else if (snap.openPrs.length === 0) {
+    lines.push("- No open PRs reported; check live task claims before editing.");
   } else {
     for (const pr of snap.openPrs) {
       const fileSummary =
         pr.files.length > 0
           ? ` — locked: ${pr.files.slice(0, 8).map((f) => `\`${f}\``).join(", ")}${pr.files.length > 8 ? ` (+${pr.files.length - 8} more)` : ""}`
           : "";
-      lines.push(`- **PR #${pr.number}** (\`${pr.branch}\`): ${pr.title}${fileSummary}`);
+      lines.push(`- **PR #${pr.number}** (\`${pr.branch}\`): ${pr.title}${fileSummary}${pr.task ? ` — task #${pr.task} · ${checkpointStatus(pr.checkpointAt, snap.generatedAt, pr.draft)}` : ""}`);
     }
   }
 
   lines.push("", "## 2. Active Claimed Issues (`agent:claimed`)");
-  if (snap.claimedIssues.length === 0) {
+  if (snap.coordinationUnknown) {
+    lines.push("- UNKNOWN — do not assume ownership is available.");
+  } else if (snap.claimedIssues.length === 0) {
     lines.push("- None currently claimed.");
   } else {
     for (const issue of snap.claimedIssues) {
@@ -73,7 +85,9 @@ export function renderStateMarkdown(snap) {
   }
 
   lines.push("", "## 3. Ready Queue (`agent:ready`)");
-  if (snap.readyIssues.length === 0) {
+  if (snap.coordinationUnknown) {
+    lines.push("- UNKNOWN");
+  } else if (snap.readyIssues.length === 0) {
     lines.push("- Queue is empty — inspect `docs/IDEAS.md` for next high-leverage work.");
   } else {
     for (const issue of snap.readyIssues) {
@@ -130,21 +144,24 @@ export function collectLiveStudioState(repoRoot) {
 
   const prsJson = runCmd(
     "gh",
-    ["pr", "list", "--state", "open", "--limit", "15", "--json", "number,title,headRefName,files"],
+    ["pr", "list", "--state", "open", "--limit", "1000", "--json", "number,title,headRefName,files,body,headRefOid,isDraft,commits"],
     repoRoot,
   );
   const openPrs = prsJson
     ? JSON.parse(prsJson).map((pr) => ({
         number: pr.number,
+        checkpointAt: pr.commits?.find(c => c.oid === pr.headRefOid)?.committedDate,
+        task: JSON.parse(pr.body?.match(/<!-- studio-task (\{[^\n]*\}) -->/)?.[1] || "{}").issue,
+        draft: pr.isDraft,
         title: pr.title,
-        branch: pr.headRefName,
-        files: (pr.files ?? []).map((f) => f.path),
+        branch: pr.headRefName + " @ " + pr.headRefOid + (pr.isDraft ? " (draft)" : ""),
+        files: [...(pr.files ?? []).map((f) => f.path), ...((pr.body||"").match(/<!-- studio-task (\{[^\n]*\}) -->/) ? JSON.parse(pr.body.match(/<!-- studio-task (\{[^\n]*\}) -->/)[1]).scope : [])],
       }))
     : [];
 
   const claimedJson = runCmd(
     "gh",
-    ["issue", "list", "--label", "agent:claimed", "--state", "open", "--limit", "15", "--json", "number,title,comments"],
+    ["issue", "list", "--label", "agent:claimed", "--state", "open", "--limit", "1000", "--json", "number,title,comments"],
     repoRoot,
   );
   const claimedIssues = claimedJson
@@ -160,7 +177,7 @@ export function collectLiveStudioState(repoRoot) {
 
   const readyJson = runCmd(
     "gh",
-    ["issue", "list", "--label", "agent:ready", "--state", "open", "--limit", "15", "--json", "number,title"],
+    ["issue", "list", "--label", "agent:ready", "--state", "open", "--limit", "1000", "--json", "number,title"],
     repoRoot,
   );
   const readyIssues = readyJson
@@ -179,6 +196,8 @@ export function collectLiveStudioState(repoRoot) {
 
   return {
     generatedAt: new Date().toISOString(),
+    coordinationUnknown: !prsJson || !claimedJson || !readyJson,
+    releaseUnknown: !productionSha,
     productionSha,
     unreleasedCount,
     openPrs,

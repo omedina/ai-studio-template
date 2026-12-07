@@ -35,3 +35,16 @@
 ### 7. iOS Safari flex-column card collapse (`overflow: hidden` + `flex-shrink: 1`)
 - **Failure mode:** Cards inside a scrollable `display: flex; flex-direction: column` container can collapse vertically to 0px on iOS Safari when `overflow: hidden` is combined with default `flex-shrink: 1`.
 - **Permanent ratchet:** Always set `flex: 0 0 auto` on non-shrinking cards inside scrollable flex columns (documented in `apps/web/AGENTS.md`).
+
+### 8. Unknown coordination must never be rendered as idle
+- Failure mode: failed GitHub CLI queries were converted to empty strings and shown as no locks.
+- Ratchet: explicit UNKNOWN output, nonzero live radar exit and regression test in generate-state.test.ts.
+
+### 9. Match the workspace test runner and initialize package manager before cache discovery
+- Verified in PR #3, CI runs 47739919975 and 47739920001: Vitest discovered a node:test file but reported no suite; setup-node attempted pnpm cache discovery before pnpm was installed.
+- Ratchet: use Vitest for workspace tests and disable setup-node package-manager cache in the standalone policy job before installing pnpm.
+
+### 10. Durable execution acceptance evidence
+- CI at a042f05: lifecycle tests pass against real Git and a simulated GitHub API. Git URL rewriting in the fixture revealed that remote get-url expands insteadOf rules; read configured origin for identity instead.
+- Live connector fixture #4, PRs #5 and #6: empty registration commit accepted; remote checkpoint 15279c33cb91465821fc53dfe547dc49a1c26387 recovered with identical blob SHA. Both fixture PRs and the issue closed without merging. This is not independent model or live shell CLI validation.
+- Repository rulesets query returned none and both main and production were unprotected. Required checks cannot be claimed enforced. Admin setup remains a rollout gate; do not silently bypass it or break release/whiteboard bot writes.

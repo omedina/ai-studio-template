@@ -1,0 +1,61 @@
+name: Durable agent policy
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+jobs:
+  ownership:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Verify current task registration
+        run: |
+          gh api "repos/$REPO/pulls/$PR" > /tmp/pr.json
+          gh api --paginate --slurp "repos/$REPO/pulls?state=open&per_page=100" > /tmp/open.json
+          python3 - <<'PY'
+          import json, re, os, subprocess
+          p=json.load(open('/tmp/pr.json'))
+          others=[x for page in json.load(open('/tmp/open.json')) for x in page]
+          def meta(x):
+              m=re.search(r'<!-- studio-task (\{[^\n]*\}) -->', x.get('body') or '')
+              return json.loads(m.group(1)) if m else None
+          m=meta(p)
+          if not p['head']['ref'].startswith('agent/task/'):
+              print('Legacy/non-task PR: manual review required')
+              exit(0)
+          assert p['state']=='open' and m and m['branch']==p['head']['ref']
+          assert p['head']['repo']['full_name']==os.environ['REPO']
+          def api(path):
+              return json.loads(subprocess.check_output(['gh','api',path]))
+          issue=api('repos/'+os.environ['REPO']+'/issues/'+str(m['issue']))
+          assert issue['state']=='open'
+          assert isinstance(m['scope'],list) and m['scope']
+          def files(x):
+              raw=subprocess.check_output(['gh','api','--paginate','--slurp','repos/'+os.environ['REPO']+'/pulls/'+str(x['number'])+'/files?per_page=100'])
+              return [n for page in json.loads(raw) for f in page for n in [f['filename'],f.get('previous_filename')] if n]
+          def inside(x,y):
+              return x.startswith(y) if y.endswith('/') else x==y
+          assert all(any(inside(f,s) for s in m['scope']) for f in files(p)), 'Out of scope'
+          for o in others:
+              if o['number']==p['number']: continue
+              om=meta(o)
+              assert not om or om['issue']!=m['issue'], 'Duplicate ownership'
+              assert not any(inside(a,b) or inside(b,a) for a in m['scope'] for b in files(o)+(om['scope'] if om else [])), 'Overlapping scope'
+          PY
+  recovery-unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm agent:test

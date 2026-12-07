@@ -20,7 +20,11 @@
     "studio:digest": "node tooling/studio-digest.mjs",
     "studio:init": "node tooling/studio-init.mjs",
     "release:dry-run": "gh workflow run release.yml -f dry_run=true",
-    "release:prod": "gh workflow run release.yml"
+    "release:prod": "gh workflow run release.yml",
+    "agent:start": "node tooling/agent-execution.mjs start",
+    "agent:checkpoint": "node tooling/agent-execution.mjs checkpoint",
+    "agent:finish": "node tooling/agent-execution.mjs finish",
+    "agent:test": "pnpm exec vitest run tooling/tests/agent-execution.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -33,6 +37,8 @@
     "vitest": "^5.1.2"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["esbuild"]
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
   }
 }

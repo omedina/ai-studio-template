@@ -25,7 +25,7 @@ Operate in one clear role per session to keep incentives clean:
 
 1. **Architect (`architect`)** — Scopes `agent:ready` issues with explicit file boundaries and drafts ADRs.
 2. **Creative Director (`director`)** — Owns [`PRODUCT_TASTE.md`](./PRODUCT_TASTE.md), UX rhythm, copy quality, and ruthless cuts of AI slop.
-3. **Builder (`builder`)** — Claims one `agent:ready` issue, writes code + tests, passes all local checks, and opens a clean PR.
+3. **Builder (`builder`)** — Claims one `agent:ready` issue, writes code + tests, opens a draft PR before implementation, checkpoints, passes checks, and marks it ready.
 4. **Adversarial Reviewer (`reviewer`)** — Fresh-context review catching bugs, security/auth regressions, scope creep, and taste violations.
 5. **Scientist (`scientist`)** — Runs evals/benchmarks, writes Before/After scorecards, and appends verified learnings to [`EXPERIMENTS.md`](./EXPERIMENTS.md).
 
@@ -33,17 +33,12 @@ Operate in one clear role per session to keep incentives clean:
 
 ## 3. Parallel Multi-Agent Coordination Protocol
 
-1. **Check live radar first:** `pnpm agent:status`
-2. **Never overlap locked files:** Inspect open PRs and `agent:claimed` issues before claiming work.
-3. **Claim with a 4h lease:** Add `agent:claimed`, remove `agent:ready`, and comment:
-   `Claimed by <tool/model> (role: builder) at <ISO-8601 UTC>. Lease: 4h. Scope: <paths>.`
-4. **Isolate via branch / Git worktree:**
-   - Branch naming: `agent/<tool>/<issue>-<slug>` or `feat/<slug>`, `fix/<slug>`.
-   - For concurrent local agents on one clone: `./scripts/agent-worktree.sh <tool> <issue> <slug>`.
-5. **Verify before opening PR:**
-   ```bash
-   pnpm lint && pnpm typecheck && pnpm verify:arch && pnpm test && pnpm build
-   ```
+1. Read live radar and [DURABLE_EXECUTION.md](./DURABLE_EXECUTION.md).
+2. Create an issue with acceptance criteria and exact scope; use `pnpm agent:start`.
+3. Push checkpoints and update recovery notes throughout work; each child task owns its own branch.
+4. Use `pnpm agent:finish` to checkpoint and verify before requesting review.
+5. Explicitly transfer stale ownership with the recovery command; retain old branches.
+6. Never merge a draft, an overlapping task, or work with unknown ownership.
 
 ---
 

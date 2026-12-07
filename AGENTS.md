@@ -12,6 +12,12 @@ Otherwise, **Step 0 before starting, resuming, or merging work**:
 2. Run `pnpm agent:status` to inspect live GitHub PRs, claimed issues, and live production
    health vs. `origin/production`.
 
+Before editing, follow the [durable execution protocol](docs/DURABLE_EXECUTION.md).
+A remote task branch and draft PR are required; checkpoint after each meaningful edit
+and before delegation or expensive tests. Do not wait for token exhaustion.
+If coordination is unavailable, stop new implementation. Never report local-only work
+as durable. A connector-only agent must perform equivalent GitHub operations.
+
 ## Operating Model ("AI-Owned, Founder Governed")
 
 Load these references on demand (do not duplicate their rules here):
