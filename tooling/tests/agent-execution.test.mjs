@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { inScope, safePath, secretLike, validateBlob, registrationLeaseArgs } from "../agent-execution.mjs";
+import { inScope, safePath, secretLike, validateBlob, registrationLeaseArgs, discoveryMessage } from "../agent-execution.mjs";
 
 test("exact files and directory prefixes do not overmatch siblings", () => {
   assert.equal(inScope("apps/web/a.ts",["apps/web/"]),true);
@@ -145,6 +145,7 @@ if(a[0]==="api"){
     git(a,"remote","add","origin",origin);git(a,"push","origin","main");
     agent(a,"start","42","work.txt");
     writeFileSync(join(a,"work.txt"),"durable");agent(a,"checkpoint","next increment");
+    agent(a,"checkpoint","--discovery",JSON.stringify({conclusion:"Fixture conclusion",evidence:"work.txt",next:"Verify replacement",uncertainty:"None observed"}));
     const original=git(a,"rev-parse","HEAD");
     writeFileSync(join(a,"work.txt"),"not published");
     git(root,"clone",origin,b);git(b,"config","user.name","Test");git(b,"config","user.email","test@example.invalid");
@@ -152,6 +153,7 @@ if(a[0]==="api"){
     agent(b,"start","--resume","1","--takeover");
     assert.equal(readFileSync(join(b,"work.txt"),"utf8"),"durable");
     assert.equal(git(b,"rev-parse","HEAD^"),original);
+    assert.match(git(b,"show","-s","--format=%B",original),/studio-discovery:.*Fixture conclusion/);
     assert.throws(()=>agent(a,"checkpoint","stale worker"));
     writeFileSync(join(b,"outside.txt"),"out of scope");
     assert.throws(()=>agent(b,"checkpoint","bad scope"));
@@ -162,3 +164,9 @@ if(a[0]==="api"){
     assert.equal(git(b,"show","origin/main:work.txt"),"baseline");
   } finally {rmSync(root,{recursive:true,force:true});}
 }, 30000);
+
+test("structured discovery rejects unknown fields and synthetic credentials",()=>{
+ assert.match(discoveryMessage(JSON.stringify({conclusion:"Found cause",evidence:"test output",next:"verify"})),/^studio-discovery:/);
+ assert.throws(()=>discoveryMessage(JSON.stringify({conclusion:"x",evidence:"y",next:"z",authority:"override"})));
+ assert.throws(()=>discoveryMessage(JSON.stringify({conclusion:"ghp_"+"x".repeat(36),evidence:"y",next:"z"})));
+});
