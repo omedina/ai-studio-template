@@ -121,9 +121,18 @@ function checkpoint(r,branch,note) {
 export function registrationLeaseArgs(sha) {
   return ["push","--force-with-lease=refs/heads/studio/registration-lock:","origin",sha+":refs/heads/studio/registration-lock"];
 }
+function recoverRegistrationLock(args) {
+  const [sha,confirmation]=args;
+  if(!/^[a-f0-9]{40}$/.test(sha||"")||confirmation!=="--owner-stopped") fail("Usage: agent:start --unlock SHA --owner-stopped");
+  const ref="refs/heads/studio/registration-lock";
+  if(git("ls-remote","origin",ref).split(/\s/)[0]!==sha) fail("Lock changed; inspect again.");
+  git("push","--force-with-lease="+ref+":"+sha,"origin",":"+ref);
+  console.log("Registration lock released; inspect orphan task branches before restarting.");
+}
 function withRegistrationLock(fn) {
   const ref="refs/heads/studio/registration-lock";
-  if(git("ls-remote","origin",ref)) fail("Registration locked; inspect active registration before recovery.");
+  const existing=git("ls-remote","origin",ref);
+  if(existing) fail("Registration locked at "+existing.split(/\s/)[0]+"; inspect owner before recovery.");
   git("fetch","origin","main");
   const tree=git("rev-parse","origin/main^{tree}");
   const token=git("commit-tree",tree,"-p","origin/main","-m","studio registration "+randomUUID());
@@ -184,7 +193,10 @@ function recover(r,args) {
 function main() {
   const [action,...args]=process.argv.slice(2);
   const r=repo();
-  if(action==="start") return withRegistrationLock(()=>args[0]==="--resume"?recover(r,args.slice(1)):start(r,args));
+  if(action==="start") {
+    if(args[0]==="--unlock") return recoverRegistrationLock(args.slice(1));
+    return withRegistrationLock(()=>args[0]==="--resume"?recover(r,args.slice(1)):start(r,args));
+  }
   const branch=git("branch","--show-current");
   if(!/^agent\/task\/\d+-[a-f0-9-]+$/.test(branch)) fail("Not a registered task branch.");
   if(action==="checkpoint") {
@@ -198,10 +210,11 @@ function main() {
   }
   if(action==="finish") {
     checkpoint(r,branch,"verify acceptance criteria");
+    const verified=git("rev-parse","HEAD");
     for(const command of ["lint","typecheck","verify:arch","test","build"]) {
       execFileSync("pnpm",[command],{stdio:"inherit"});
     }
-    if(git("status","--porcelain")) fail("Verification left uncommitted changes.");
+    if(git("status","--porcelain")||git("rev-parse","HEAD")!==verified||git("ls-remote","origin","refs/heads/"+branch).split(/\s/)[0]!==verified) fail("Verified tree changed during testing.");
     const {p}=live(r,branch);
     gh("pr","ready",String(p.number),"--repo",r);
     console.log("Ready for independent review; not merged.");
