@@ -1,0 +1,145 @@
+#!/usr/bin/env node
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+export function inScope(file, scope) {
+  return scope.some(p => p.endsWith("/") ? file.startsWith(p) : file === p);
+}
+export function safePath(file) {
+  return !/(^|\/)(\.env($|\.)|\.git($|\/)|id_rsa|id_ed25519|credentials\.json|.*\.(pem|key|p12|pfx)$)/i.test(file)
+    && !file.startsWith("/") && !file.split("/").includes("..");
+}
+export function secretLike(text) {
+  return /-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:gh[pousr]_|github_pat_|sk-(?:proj-)?|xox[baprs]-)[A-Za-z0-9_-]{20,}|AKIA[A-Z0-9]{16}|(?:api[_-]?key|password|secret|token)\s*[:=]\s*["'][A-Za-z0-9_+/=-]{24,}["']/i.test(text);
+}
+function run(cmd,args) {
+  return execFileSync(cmd,args,{encoding:"utf8",stdio:["ignore","pipe","pipe"],maxBuffer:32*1024*1024}).trimEnd();
+}
+const git=(...args)=>run("git",args);
+const gh=(...args)=>run("gh",args);
+const json=(...args)=>JSON.parse(gh(...args));
+const split=s=>s.split("\0").filter(Boolean);
+const fail=message=>{throw new Error(message);};
+function repo() {
+  const remote=git("remote","get-url","origin");
+  const match=remote.match(/^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?$/);
+  if(!match) fail("Expected a GitHub origin.");
+  return match[1];
+}
+function prs(r) {
+  const pages=json("api","--paginate","--slurp","repos/"+r+"/pulls?state=open&per_page=100");
+  return pages.flat();
+}
+function issue(r,n) {return json("api","repos/"+r+"/issues/"+n);}
+function metadata(body) {
+  const match=(body||"").match(/<!-- studio-task (\{[^\n]*\}) -->/);
+  if(!match) return null;
+  const m=JSON.parse(match[1]);
+  if(!Number.isSafeInteger(m.issue)||!Array.isArray(m.scope)||!m.scope.length||m.scope.some(p=>typeof p!=="string"||!safePath(p))||typeof m.branch!=="string") fail("Invalid task metadata");
+  return m;
+}
+function overlap(a,b) {return a.some(x=>b.some(y=>inScope(x,[y])||inScope(y,[x])));}
+function listFiles(r,n) {
+  return json("api","--paginate","--slurp","repos/"+r+"/pulls/"+n+"/files?per_page=100").flat().flatMap(f=>[f.filename,...(f.previous_filename?[f.previous_filename]:[])]);
+}
+function live(r,branch) {
+  const all=prs(r);
+  const p=all.find(x=>x.head.ref===branch&&x.head.repo?.full_name===r);
+  if(!p) fail("No active PR for this branch.");
+  const m=metadata(p.body);
+  if(!m||m.branch!==branch||issue(r,m.issue).state!=="open") fail("Task ownership is not active.");
+  if(all.some(x=>x.number!==p.number&&metadata(x.body)?.issue===m.issue)) fail("Duplicate active task ownership.");
+  return {p,m};
+}
+function publish(branch) {
+  git("push","origin","HEAD:refs/heads/"+branch);
+  const sha=git("rev-parse","HEAD");
+  if(git("ls-remote","origin","refs/heads/"+branch).split(/\s/)[0]!==sha) fail("Remote checkpoint not verified.");
+  console.log("Durable checkpoint "+sha);
+}
+function checkpoint(r,branch,note) {
+  const {p,m}=live(r,branch);
+  if(!p.draft) fail("Return PR to draft before modifying work.");
+  if(git("ls-files","-u")) fail("Unmerged paths.");
+  const files=[...new Set([...split(git("diff","--name-only","-z","HEAD")), ...split(git("ls-files","--others","--exclude-standard","-z"))])];
+  for(const file of files) {
+    if(!inScope(file,m.scope)||!safePath(file)) fail("Out-of-scope or restricted file: "+file);
+    let bytes;
+    try {bytes=readFileSync(file);} catch(e) {if(e.code==="ENOENT") continue;throw e;}
+    if(bytes.length>1024*1024||bytes.includes(0)||secretLike(bytes.toString("utf8"))) fail("Unsafe checkpoint content: "+file);
+  }
+  if(files.length) {
+    git("add","-A","--",...files);
+    // Scan staged bytes, including edits made between read and staging.
+    for(const file of split(git("diff","--cached","--name-only","--diff-filter=ACMR","-z"))) {
+      const bytes=execFileSync("git",["show",":"+file],{maxBuffer:2*1024*1024});
+      if(!inScope(file,m.scope)||!safePath(file)||bytes.length>1024*1024||bytes.includes(0)||secretLike(bytes.toString("utf8"))) fail("Unsafe staged content: "+file);
+    }
+    git("commit","-m","checkpoint: "+note);
+  }
+  // Inspect unpublished commits as well; do not assume all commits came from this command.
+  const remote=git("ls-remote","origin","refs/heads/"+branch).split(/\s/)[0];
+  if(!remote) fail("Remote branch missing.");
+  git("fetch","origin",branch);
+  git("merge-base","--is-ancestor",remote,"HEAD");
+  for(const sha of git("rev-list",remote+"..HEAD").split("\n").filter(Boolean)) {
+    for(const file of split(git("diff-tree","--root","--no-commit-id","--name-only","-r","-z",sha))) {
+      if(!inScope(file,m.scope)||!safePath(file)) fail("Unpublished commit outside scope: "+file);
+    }
+    const diff=git("show","--format=","--no-ext-diff",sha);
+    if(secretLike(diff)) fail("Potential secret in unpublished commit.");
+  }
+  live(r,branch);
+  publish(branch);
+  gh("pr","comment",String(p.number),"--repo",r,"--body","Checkpoint "+git("rev-parse","HEAD")+"; next: "+note);
+}
+function start(r,args) {
+  const [number,...scope]=args;
+  const n=Number(number);
+  if(!Number.isSafeInteger(n)||n<=0||!scope.length||scope.some(p=>!safePath(p)||p==="."||p==="")) fail("Usage: agent:start ISSUE path [directory/ ...]");
+  if(git("status","--porcelain")) fail("Start requires a clean dedicated checkout.");
+  const task=issue(r,n);
+  if(task.state!=="open"||task.pull_request) fail("An open issue is required.");
+  for(const p of prs(r)) {
+    const m=metadata(p.body);
+    if(m?.issue===n) fail("Task already active; recover explicitly.");
+    if(overlap(scope,[...(m?.scope||[]),...listFiles(r,p.number)])) fail("Scope overlaps PR #"+p.number);
+  }
+  // Legacy claimed issues may lack machine-readable scope: refuse until reconciled.
+  const claimed=json("api","--paginate","--slurp","repos/"+r+"/issues?state=open&labels=agent%3Aclaimed&per_page=100").flat().filter(x=>!x.pull_request);
+  if(claimed.some(x=>x.number!==n)) fail("Reconcile legacy claimed issues before starting.");
+  git("fetch","origin","main");
+  const branch="agent/task/"+n+"-"+randomUUID();
+  git("switch","-c",branch,"origin/main");
+  git("commit","--allow-empty","-m","chore: register task #"+n);
+  publish(branch);
+  const body="Tracks #"+n+"\n\nScope: "+scope.join(", ")+"\n\nNext: implement acceptance criteria and checkpoint each increment.\n\n<!-- studio-task "+JSON.stringify({issue:n,branch,scope})+" -->";
+  gh("pr","create","--repo",r,"--base","main","--head",branch,"--draft","--title","Task #"+n+": "+task.title,"--body",body);
+  live(r,branch);
+}
+function main() {
+  const [action,...args]=process.argv.slice(2);
+  const r=repo();
+  if(action==="start") return start(r,args);
+  const branch=git("branch","--show-current");
+  if(!/^agent\/task\/\d+-[a-f0-9-]+$/.test(branch)) fail("Not a registered task branch.");
+  if(action==="checkpoint") return checkpoint(r,branch,args.join(" ")||"continue task");
+  if(action==="finish") {
+    checkpoint(r,branch,"verify acceptance criteria");
+    for(const command of ["lint","typecheck","verify:arch","test","build"]) {
+      execFileSync("pnpm",[command],{stdio:"inherit"});
+    }
+    if(git("status","--porcelain")) fail("Verification left uncommitted changes.");
+    const {p}=live(r,branch);
+    gh("pr","ready",String(p.number),"--repo",r);
+    console.log("Ready for independent review; not merged.");
+    return;
+  }
+  fail("Expected start, checkpoint or finish.");
+}
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url) {
+  try {main();} catch(e) {console.error("Agent operation stopped: "+e.message.split("\n")[0]);process.exitCode=1;}
+}
