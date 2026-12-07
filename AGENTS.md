@@ -11,8 +11,7 @@ The canonical source template is `omedina/ai-studio-template`. It is infrastruct
 read [`BOOTSTRAP.md`](BOOTSTRAP.md) and guide the user through setup first.
 
 Otherwise, **Step 0 before starting, resuming, or merging work**:
-1. Read [`STATE.md`](STATE.md) — the auto-maintained Live Studio Whiteboard showing open PR
-   file locks (DO NOT overlap them), claimed issues, and the release queue.
+1. Read [`STATE.md`](STATE.md) — the static entry point for live coordination. Do not infer current locks from this file.
 2. Run `pnpm agent:status` to inspect live GitHub PRs, claimed issues, and live production
    health vs. `origin/production`.
 

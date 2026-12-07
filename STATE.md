@@ -1,20 +1,12 @@
-# Live Studio Whiteboard (`STATE.md`)
+# Studio coordination entry point
 
-> **Auto-maintained by `.github/workflows/sync-state.yml` — do not hand-edit.**
-> Last synced: `2026-12-07T09:36:18.335Z` · Any AI tool opening this repo should read this file first so parallel agents never collide.
-> **Release Pipeline:** production `10d0752` · **4 unreleased commit(s) on `main`** (run *Release to Production* workflow to ship)
+This file is static. Live coordination is not stored in the integration branch.
 
-## 1. Open PRs & Locked Files (DO NOT overlap these paths)
-- UNKNOWN — coordination query failed. Do not start work.
+Before starting, resuming or merging work:
+- Shell agents: run `pnpm agent:status` and `pnpm state:sync` for live read-only views.
+- Connector agents: query open PRs (including declared task scopes, changed paths and head SHAs), claimed issues, and current main/production refs directly.
+- Humans: open the latest [whiteboard workflow summary](../../actions/workflows/sync-state.yml). It is a timestamped snapshot, not a lock or live authority.
 
-## 2. Active Claimed Issues (`agent:claimed`)
-- UNKNOWN — do not assume ownership is available.
+If current ownership or scope cannot be verified, stop new implementation. Never infer idle from a stale snapshot or missing data.
 
-## 3. Ready Queue (`agent:ready`)
-- UNKNOWN
-
-## 4. Recently Shipped on `main`
-- `0e8678e` fix: gate merges on fresh ready-state ownership verification (#13)
-- `46f0733` feat: repository-native institutional memory v1 (#11)
-- `996c2c0` fix: prevent product work in source template (#9)
-- `a205ded` feat: durable agent execution and interruption recovery (#3)
+See [durable execution](docs/DURABLE_EXECUTION.md) and [AGENTS](AGENTS.md).

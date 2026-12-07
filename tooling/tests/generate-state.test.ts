@@ -58,3 +58,9 @@ it("distinguishes stale draft candidates from verified interruption", () => {
   expect(checkpointStatus("2026-12-06T00:00:00Z","2026-12-06T00:30:00Z",false)).not.toContain("stale candidate");
   expect(checkpointStatus("", "2026-12-06T00:30:00Z")).toContain("unknown");
 });
+
+it("renders snapshots as advisory rather than authoritative locks", () => {
+  const md = renderStateMarkdown({generatedAt:"2026-12-07T00:00:00Z",openPrs:[],claimedIssues:[],readyIssues:[],recentCommits:[]});
+  expect(md).toContain("Read-only snapshot");
+  expect(md).toContain("Recheck live coordination");
+});

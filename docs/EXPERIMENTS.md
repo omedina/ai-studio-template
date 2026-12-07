@@ -56,3 +56,7 @@
 ### 12. Ready-for-review invalidates prior ownership verification
 - PR #11 was marked ready and merged before its fresh ownership run 47790722692 evaluated live state. The open-state assertion failed after merge; main CI 47790732677 and all 9 execution tests passed. The failure is a sequencing defect, not evidence of a broken build.
 - Ratchet proposed in PR #13: require fresh ready-state ownership verification and latest successful runs, use expected head SHA, explicitly identify stale closed events, and regress pending/old/wrong-PR checks. Server-side enforcement remains outstanding. Do not treat a closed-event notice as authorization.
+
+### 13. Protected main requires read-only operational telemetry
+- On December 7, 2026, ruleset 28923297 became active with required PRs and no bypass. Prior whiteboard workflow contained a direct git push to main. The incompatibility follows from the configured policy; a rejected push has not yet been independently observed here.
+- Proposed ratchet (PR #15): static STATE.md entry point, live CLI/connector coordination, read-only Actions job summaries. Avoid recurring telemetry PRs and broad bypass.
