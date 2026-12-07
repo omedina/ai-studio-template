@@ -10,7 +10,7 @@ export function inScope(file, scope) {
 }
 export function safePath(file) {
   return !/(^|\/)(\.env($|\.)|\.git($|\/)|id_rsa|id_ed25519|credentials\.json|.*\.(pem|key|p12|pfx)$)/i.test(file)
-    && !file.startsWith("/") && !file.split("/").includes("..");
+    && typeof file === "string" && file.length > 0 && !file.startsWith("/") && !file.startsWith("-") && !file.includes("\\") && !file.includes(":") && !/[\x00-\x1f]/.test(file) && !file.split("/").some(p=>p===".."||p===".");
 }
 export function secretLike(text) {
   return /-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:gh[pousr]_|github_pat_|sk-(?:proj-)?|xox[baprs]-)[A-Za-z0-9_-]{20,}|AKIA[A-Z0-9]{16}|(?:api[_-]?key|password|secret|token)\s*[:=]\s*["'][A-Za-z0-9_+/=-]{24,}["']/i.test(text);
@@ -59,16 +59,31 @@ function live(r,branch) {
   return {p,m};
 }
 function publish(branch) {
+  if(git("branch","--show-current")!==branch) fail("Checkout changed during execution.");
   git("push","origin","HEAD:refs/heads/"+branch);
   const sha=git("rev-parse","HEAD");
   if(git("ls-remote","origin","refs/heads/"+branch).split(/\s/)[0]!==sha) fail("Remote checkpoint not verified.");
   console.log("Durable checkpoint "+sha);
 }
+export function validateBlob(mode, bytes, file) {
+  if(!["100644","100755"].includes(mode)||bytes.length>1024*1024||bytes.includes(0)||secretLike(bytes.toString("utf8"))) fail("Unsafe blob: "+file);
+}
+function scanTreeEntry(sha,file) {
+  const entry=git("ls-tree","-z",sha,"--",file);
+  if(!entry) return;
+  const match=entry.match(/^(\d+) (\w+) ([a-f0-9]+)\t/);
+  if(!match||match[2]!=="blob") fail("Non-regular tree entry: "+file);
+  const size=Number(git("cat-file","-s",match[3]));
+  if(size>1024*1024) fail("Oversize blob: "+file);
+  validateBlob(match[1],execFileSync("git",["cat-file","blob",match[3]],{maxBuffer:2*1024*1024}),file);
+}
 function checkpoint(r,branch,note) {
+  if(secretLike(note)) fail("Potential secret in checkpoint note.");
   const {p,m}=live(r,branch);
   if(!p.draft) fail("Return PR to draft before modifying work.");
+  if(git("branch","--show-current")!==branch) fail("Checkout changed during execution.");
   if(git("ls-files","-u")) fail("Unmerged paths.");
-  const files=[...new Set([...split(git("diff","--name-only","-z","HEAD")), ...split(git("ls-files","--others","--exclude-standard","-z"))])];
+  const files=[...new Set([...split(git("diff","--no-renames","--name-only","-z","HEAD")), ...split(git("ls-files","--others","--exclude-standard","-z"))])];
   for(const file of files) {
     if(!inScope(file,m.scope)||!safePath(file)) fail("Out-of-scope or restricted file: "+file);
     let bytes;
@@ -78,9 +93,10 @@ function checkpoint(r,branch,note) {
   if(files.length) {
     git("add","-A","--",...files);
     // Scan staged bytes, including edits made between read and staging.
-    for(const file of split(git("diff","--cached","--name-only","--diff-filter=ACMR","-z"))) {
+    for(const file of split(git("diff","--cached","--no-renames","--name-only","--diff-filter=ACMT","-z"))) {
       const bytes=execFileSync("git",["show",":"+file],{maxBuffer:2*1024*1024});
-      if(!inScope(file,m.scope)||!safePath(file)||bytes.length>1024*1024||bytes.includes(0)||secretLike(bytes.toString("utf8"))) fail("Unsafe staged content: "+file);
+      if(!inScope(file,m.scope)||!safePath(file)) fail("Unsafe staged path: "+file);
+      validateBlob(git("ls-files","--stage","--",file).split(" ")[0],bytes,file);
     }
     git("commit","-m","checkpoint: "+note);
   }
@@ -90,11 +106,13 @@ function checkpoint(r,branch,note) {
   git("fetch","origin",branch);
   git("merge-base","--is-ancestor",remote,"HEAD");
   for(const sha of git("rev-list",remote+"..HEAD").split("\n").filter(Boolean)) {
-    for(const file of split(git("diff-tree","--root","--no-commit-id","--name-only","-r","-z",sha))) {
+    if(git("rev-list","--parents","-n","1",sha).split(" ").length>2) fail("Merge commits require manual review before publication.");
+    if(secretLike(git("show","-s","--format=%B",sha))) fail("Potential secret in commit message.");
+    for(const file of split(git("diff-tree","--root","--no-renames","--no-commit-id","--name-only","-r","-z",sha))) {
       if(!inScope(file,m.scope)||!safePath(file)) fail("Unpublished commit outside scope: "+file);
+      scanTreeEntry(sha,file);
     }
-    const diff=git("show","--format=","--no-ext-diff",sha);
-    if(secretLike(diff)) fail("Potential secret in unpublished commit.");
+    
   }
   live(r,branch);
   publish(branch);
