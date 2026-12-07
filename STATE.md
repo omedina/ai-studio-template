@@ -1,11 +1,11 @@
 # Live Studio Whiteboard (`STATE.md`)
 
 > **Auto-maintained by `.github/workflows/sync-state.yml` — do not hand-edit.**
-> Last synced: `2026-12-07T03:26:33.787Z` · Any AI tool opening this repo should read this file first so parallel agents never collide.
+> Last synced: `2026-12-07T03:27:06.257Z` · Any AI tool opening this repo should read this file first so parallel agents never collide.
 > **Release Pipeline:** production `10d0752` · in sync with `main`
 
 ## 1. Open PRs & Locked Files (DO NOT overlap these paths)
-- **PR #5** (`agent/task/4-11111111-1111-4111-8111-111111111111`): Test: empty checkpoint registration (disposable)
+- **PR #6** (`agent/task/4-22222222-2222-4222-8222-222222222222`): Test: replacement generation (disposable) — locked: `docs/recovery-fixture.md`
 - **PR #3** (`agent/chatgpt/2-durable-execution`): Durable agent execution and recovery — locked: `.github/workflows/agent-policy.yml`, `.github/workflows/sync-state.yml`, `AGENTS.md`, `docs/AGENT_PLAYBOOK.md`, `docs/DURABLE_EXECUTION.md`, `docs/EXPERIMENTS.md`, `docs/adr/0090-durable-agent-execution.md`, `package.json` (+5 more)
 - **PR #1** (`docs/vercel-mcp-bootstrap`): docs: initialize connectors in Phase 0 and automate Vercel setup via plugin/MCP — locked: `BOOTSTRAP.md`, `docs/INTEGRATIONS.md`
 
